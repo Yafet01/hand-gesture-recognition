@@ -13,6 +13,7 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* .start sets display: grid, which would otherwise beat the hidden attribute */
 body { margin: 0; background: var(--bg); color: var(--text); }
 h1 { font-size: 28px; font-weight: 500; line-height: 1.2; margin: 0; }
 h2 { font-size: 15px; font-weight: 500; margin: 0 0 12px; }
