@@ -1,0 +1,10 @@
+mediapipe>=0.10
+opencv-python>=4.8
+tensorflow>=2.16
+numpy
+# training, tests and the notebook
+pytest
+scikit-learn
+pandas
+seaborn
+matplotlib

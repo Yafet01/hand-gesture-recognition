@@ -1,0 +1,79 @@
+# Gesture to text
+
+Show hand signs to a webcam and they are typed out as a message, live. Built for my BSc Computer Science final project, *Enhancing Communication through Hand Gesture Recognition* (International Business, Science and Technology University, 2024). The goal was to help people who communicate with gestures, for example with staff at a clinic, by turning signs into text.
+
+## How it works
+
+1. **Find the hand.** [MediaPipe Hands](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds up to two hands in each frame and returns 21 landmarks per hand.
+2. **Describe its shape.** The landmarks are made relative to the wrist and scaled to [-1, 1]. The result is the same wherever the hand is on screen and however far it is from the camera.
+3. **Classify the sign.** A small neural network (TensorFlow Lite, about 1,100 parameters) labels the shape Open, Close, Point or OK, with a confidence score.
+4. **Track motion.** While pointing, the fingertip's last 16 positions go to a second classifier for stop, clockwise, counter-clockwise or move.
+5. **Type only on purpose.** Per-frame predictions flicker, so a sign only types its phrase once it has won 12 of the last 15 frames with at least 80% confidence. It then has to be released before it can type again, so holding a sign doesn't repeat it.
+
+Phrases are set in [phrases.json](phrases.json). A pointing motion can have its own phrase too, for example `"Point:Clockwise": "Again"`.
+
+## Accuracy
+
+Measured on the quarter of the hand-sign data the model never trained on (1,203 samples, the training notebook's split):
+
+| Sign | Precision | Recall | Samples |
+|---|---|---|---|
+| Open | 96.4% | 99.5% | 402 |
+| Close | 99.7% | 86.4% | 376 |
+| Point | 89.4% | 99.4% | 330 |
+| OK | 100% | 100% | 95 |
+| **Overall** | | **95.4%** | 1,203 |
+
+The weak spot is Close: 38 of its 376 test samples are read as Point, since a fist with a slightly raised index finger looks like pointing. The typing rule helps here, because a sign has to win 12 of 15 frames before anything is typed, so a few wrong frames don't type the wrong phrase. More Close samples recorded with K, then 1, would be the next fix.
+
+The finger-motion classifier is the original project's model and scores 96.2% on its own data. That data was also used to train it, so treat this figure as a sanity check, not a test.
+
+## Run it
+
+Python 3.10 to 3.12 and a webcam.
+
+```bash
+pip install -r requirements.txt
+python app.py               # --device 1 for another camera, --hold 8 to type faster
+                            # the first run downloads MediaPipe's hand model (8 MB) into model/
+```
+
+| Key | Does |
+|---|---|
+| Backspace | Delete the last phrase |
+| C | Clear the message |
+| K, then 0 to 9 | Record hand-sign samples for that class (for retraining) |
+| H, then 0 to 9 | Record finger-motion samples |
+| N | Stop recording |
+| Esc | Quit |
+
+To add a gesture: add its name to `model/keypoint_classifier/keypoint_classifier_label.csv` and record samples with K and its number. Then run `python train.py` and give it a phrase in `phrases.json`.
+
+```bash
+python train.py             # retrains, prints precision and recall per sign, writes report.json
+python -m pytest tests      # preprocessing and typing logic
+```
+
+## Project layout
+
+| Path | What's there |
+|---|---|
+| `app.py` | Camera loop, keys, recording samples |
+| `gesture_text/landmarks.py` | Landmarks to features |
+| `gesture_text/classifiers.py` | TensorFlow Lite models that return a label and confidence |
+| `gesture_text/composer.py` | Steady-gesture voting and the typed message |
+| `gesture_text/drawing.py` | Hand overlays and the message bar |
+| `train.py` | Retrains the hand-sign model and writes an accuracy report |
+| `model/` | Training data and the TensorFlow Lite models |
+
+## Credits
+
+This project builds on [hand-gesture-recognition-using-mediapipe](https://github.com/Kazuhito00/hand-gesture-recognition-using-mediapipe) by Kazuhito Takahashi, under the Apache License 2.0 (see [LICENSE](LICENSE)). From that project come the landmark preprocessing, the model architecture, the finger-motion classifier and its training data, and 4,450 of the 4,810 hand-sign samples. A copy of its training notebook is in `keypoint_classification_EN.ipynb`, translated to English.
+
+What this project adds:
+- the "OK" sign, with 337 samples I recorded, plus 23 more "Close" samples, and a retrained hand-sign model;
+- gesture-to-text typing, with voting, a confidence threshold, the release rule, configurable phrases, and backspace and clear;
+- confidence scores on screen and two-hand tracking;
+- `train.py`, a reproducible retraining script with a stratified split, class weights and a per-sign report;
+- the code reorganised into a tested package;
+- a fix for a bug in my 2024 version that stopped motion tracking from ever running.
