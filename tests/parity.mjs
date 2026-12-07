@@ -27,3 +27,11 @@ for (let i = 0; i < 12; i++) c.update("Open", 0.95);
 assert.equal(c.message, "Hello Hello");
 assert.deepEqual(handShape([[10, 10], [12, 6]]), [0, 0, 0.5, -1]);
 console.log("composer and features: ok");
+
+// in-browser training: retrained on the shipped samples, it should read held-out signs about as well as train.py
+const { train } = await import("../docs/train.js");
+const rows = readFileSync(new URL("../docs/signs.csv", import.meta.url), "utf8").trim().split("\n").map((l) => l.split(",").map(Number));
+const t0 = Date.now();
+const fit = await train(rows.map((r) => r.slice(1)), rows.map((r) => r[0]), models.sign.labels.length);
+assert.ok(fit.accuracy > 0.9, `trained accuracy ${fit.accuracy}`);
+console.log(`training: ${(fit.accuracy * 100).toFixed(1)}% held out, recall ${fit.recall.map((r) => (r * 100).toFixed(0)).join("/")}, ${Date.now() - t0} ms`);

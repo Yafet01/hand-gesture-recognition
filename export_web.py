@@ -1,8 +1,9 @@
 """Export both classifiers and the phrases for the browser version in docs/.
 
 Run after train.py:  python export_web.py
-Writes docs/models.json, docs/phrases.json and docs/parity.json (cases the JavaScript
-must reproduce, checked by tests/parity.mjs).
+Writes docs/models.json, docs/phrases.json, docs/parity.json (cases the JavaScript
+must reproduce, checked by tests/parity.mjs) and docs/signs.csv (the hand-sign samples,
+rounded, which the page retrains on when someone adds their own signs).
 """
 import csv
 import json
@@ -47,6 +48,8 @@ def main():
     (DOCS / "models.json").write_text(json.dumps(models, separators=(",", ":")), encoding="utf-8")
     (DOCS / "parity.json").write_text(json.dumps(parity, separators=(",", ":")), encoding="utf-8")
     shutil.copy(ROOT / "phrases.json", DOCS / "phrases.json")
+    signs = np.loadtxt(MODEL_DIR / "keypoint_classifier" / "keypoint.csv", delimiter=",", dtype="float32")
+    np.savetxt(DOCS / "signs.csv", signs, fmt=["%d"] + ["%.3g"] * (signs.shape[1] - 1), delimiter=",")
     print("wrote", ", ".join(p.name for p in sorted(DOCS.glob("*.json"))))
 
 

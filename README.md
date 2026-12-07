@@ -2,7 +2,17 @@
 
 Show hand signs to a webcam and they are typed out as a message, live. Built for my BSc Computer Science final project, *Enhancing Communication through Hand Gesture Recognition* (International Business, Science and Technology University, 2024). The goal was to help people who communicate with gestures, for example with staff at a clinic, by turning signs into text.
 
-**Try it in your browser:** [yafet01.github.io/hand-gesture-recognition](https://yafet01.github.io/hand-gesture-recognition/). It runs on your device; the video is never uploaded.
+**Try it in your browser:** [gesture-to-text.onrender.com](https://gesture-to-text.onrender.com). It runs on your device; the video is never uploaded.
+
+### Your own signs, in the browser
+
+The web version can be customised the same way as the Python app, without installing anything:
+
+1. **Change a phrase:** edit the text next to a sign in the *Your signs* table.
+2. **Teach a new sign:** type its name and phrase, press **Record**, and move the sign slowly in front of the camera until 150 samples are captured.
+3. **Train:** press **Train**. The network is retrained in the browser on the shipped samples plus yours (a few seconds) and shows how often each sign is read right on held-back samples.
+4. **Fix a weak sign:** **Record more** on its row, then train again.
+5. **Keep it:** everything is saved in the browser. **Export** writes a file you can **Import** elsewhere, and **Reset** restores the original four signs.
 
 ## How it works
 
@@ -54,7 +64,7 @@ To add a gesture: add its name to `model/keypoint_classifier/keypoint_classifier
 ```bash
 python train.py             # retrains, prints precision and recall per sign, writes report.json
 python export_web.py        # copies the models and phrases to the browser version in docs/
-node tests/parity.mjs       # checks the browser classifiers give the same answers as Python
+node tests/parity.mjs       # checks the browser classifiers match Python, and that in-browser training reaches 90%+
 python -m pytest tests      # preprocessing and typing logic
 ```
 
@@ -68,8 +78,9 @@ python -m pytest tests      # preprocessing and typing logic
 | `gesture_text/composer.py` | Steady-gesture voting and the typed message |
 | `gesture_text/drawing.py` | Hand overlays and the message bar |
 | `train.py` | Retrains the hand-sign model and writes an accuracy report |
-| `docs/` | The browser version, served by GitHub Pages: MediaPipe for the browser, and the same classifiers and typing rules in JavaScript |
-| `export_web.py` | Writes the models and phrases into `docs/` |
+| `docs/` | The browser version: MediaPipe for the browser, the same classifiers and typing rules in JavaScript, and an in-browser trainer (`train.js`) |
+| `export_web.py` | Writes the models, phrases and hand-sign samples into `docs/` |
+| `render.yaml` | Hosts `docs/` as a free static site on Render |
 | `model/` | Training data and the TensorFlow Lite models |
 
 ## Credits

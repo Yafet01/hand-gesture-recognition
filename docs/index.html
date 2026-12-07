@@ -17,7 +17,7 @@
 </header>
 
 <main class="layout">
-  <section class="stage" aria-label="Camera">
+  <section class="stage" id="stage" aria-label="Camera">
     <video id="video" playsinline muted></video>
     <canvas id="canvas" aria-hidden="true"></canvas>
     <div class="start" id="start">
@@ -44,10 +44,68 @@
     <section class="panel">
       <h2>Signs</h2>
       <ul class="signs" id="signs"></ul>
-      <p class="hint">A sign types once. To type it again, drop your hand or change sign first.</p>
+      <p class="hint">A sign types once. To type it again, drop your hand or change sign first. Change what each one types below.</p>
     </section>
   </aside>
 </main>
+
+<section class="layout guide" aria-labelledby="howTitle">
+  <div class="panel">
+    <h2 id="howTitle">How to use it</h2>
+    <ol class="steps">
+      <li>Press <b>Turn on camera</b> and allow the camera when the browser asks.</li>
+      <li>Sit in good light with one hand up, about an arm's length from the camera. The skeleton appears on your hand when it is found.</li>
+      <li>Make one of the signs in the list and hold it still. The green bar under the message fills, and when it is full the sign's phrase is typed.</li>
+      <li>To type the same sign again, drop your hand or switch to another sign, then make it again.</li>
+      <li>Fix mistakes with <b>Delete last</b> or the Backspace key, and press <b>Copy</b> to paste the message somewhere else.</li>
+    </ol>
+  </div>
+  <div class="panel">
+    <h2>Make it yours</h2>
+    <ol class="steps">
+      <li><b>Change a phrase.</b> Edit the text next to any sign in the table below. It saves as you type.</li>
+      <li><b>Teach a new sign.</b> Turn on the camera, type a name and what it should type, then press <b>Record</b>. Hold the sign up and slowly move it around: nearer, further, tilted, left and right, until the count reaches 150.</li>
+      <li><b>Train.</b> Press <b>Train</b>. It takes a few seconds and then shows how often each sign was read right on samples it did not learn from.</li>
+      <li><b>Fix a sign that is often misread.</b> Press <b>Record more</b> on its row, add samples, and train again.</li>
+      <li><b>Keep it.</b> Everything stays in this browser. <b>Export</b> saves a file you can <b>Import</b> on another computer. <b>Reset</b> goes back to the original four signs.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="layout custom" aria-labelledby="customTitle">
+  <div class="panel wide">
+    <div class="custom-head">
+      <h2 id="customTitle">Your signs</h2>
+      <div class="actions">
+        <button class="btn" id="exportBtn" type="button">Export</button>
+        <label class="btn" for="importFile">Import</label>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
+      </div>
+    </div>
+    <table class="table">
+      <thead><tr><th>Sign</th><th>Types</th><th class="num">Your samples</th><th class="num">Read right</th><th></th></tr></thead>
+      <tbody id="signRows"></tbody>
+    </table>
+
+    <form class="new-sign" id="newSign">
+      <label>New sign <input id="newName" required maxlength="24" placeholder="Thumbs up" autocomplete="off"></label>
+      <label>Types <input id="newPhrase" required maxlength="60" placeholder="Thank you" autocomplete="off"></label>
+      <button class="btn" type="submit">Record</button>
+    </form>
+
+    <div class="recorder" id="recorder" hidden>
+      <p id="recordText"></p>
+      <div class="hold"><span id="recordBar"></span></div>
+      <button class="btn" id="stopBtn" type="button">Stop</button>
+    </div>
+
+    <div class="train-row">
+      <button class="btn accent" id="trainBtn" type="button">Train</button>
+      <p class="hint" id="trainText" role="status"></p>
+    </div>
+  </div>
+</section>
 
 <footer class="foot">
   <p>BSc final project by Yafet Tedros Weldeab. Hand tracking by MediaPipe. Built on <a href="https://github.com/Kazuhito00/hand-gesture-recognition-using-mediapipe">hand-gesture-recognition-using-mediapipe</a> by Kazuhito Takahashi, Apache License 2.0.</p>

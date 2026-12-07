@@ -1,0 +1,8 @@
+# Free static hosting on Render for the browser version in docs/.
+# Dashboard: New > Blueprint, connect this repository.
+services:
+  - type: web
+    name: gesture-to-text
+    runtime: static
+    buildCommand: echo "docs/ is already built"
+    staticPublishPath: ./docs
