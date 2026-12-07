@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gesture to text</title>
+<meta name="description" content="Show hand signs to your webcam and they are typed as a message. Runs entirely in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Gesture to text</h1>
+    <p class="lede">Show a hand sign to your camera and hold it. After about half a second, its phrase is typed into the message.</p>
+  </div>
+  <a class="quiet" href="https://github.com/Yafet01/hand-gesture-recognition">Source on GitHub</a>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Camera">
+    <video id="video" playsinline muted></video>
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <div class="start" id="start">
+      <button class="btn primary" id="startBtn" type="button">Turn on camera</button>
+      <p>The video stays on this device. Hand tracking and the sign model run in your browser, and nothing is uploaded.</p>
+      <p class="error" id="error" role="alert" hidden></p>
+    </div>
+    <div class="status" id="status" hidden></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>Message</h2>
+      <p class="message" id="message" aria-live="polite"><span class="placeholder">Hold a sign to type</span></p>
+      <div class="hold" aria-hidden="true"><span id="holdBar"></span></div>
+      <p class="next" id="next">&nbsp;</p>
+      <div class="actions">
+        <button class="btn" id="backBtn" type="button">Delete last <kbd>Backspace</kbd></button>
+        <button class="btn" id="clearBtn" type="button">Clear <kbd>C</kbd></button>
+        <button class="btn" id="copyBtn" type="button">Copy</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Signs</h2>
+      <ul class="signs" id="signs"></ul>
+      <p class="hint">A sign types once. To type it again, drop your hand or change sign first.</p>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot">
+  <p>BSc final project by Yafet Tedros Weldeab. Hand tracking by MediaPipe. Built on <a href="https://github.com/Kazuhito00/hand-gesture-recognition-using-mediapipe">hand-gesture-recognition-using-mediapipe</a> by Kazuhito Takahashi, Apache License 2.0.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

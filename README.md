@@ -2,6 +2,8 @@
 
 Show hand signs to a webcam and they are typed out as a message, live. Built for my BSc Computer Science final project, *Enhancing Communication through Hand Gesture Recognition* (International Business, Science and Technology University, 2024). The goal was to help people who communicate with gestures, for example with staff at a clinic, by turning signs into text.
 
+**Try it in your browser:** [yafet01.github.io/hand-gesture-recognition](https://yafet01.github.io/hand-gesture-recognition/). It runs on your device; the video is never uploaded.
+
 ## How it works
 
 1. **Find the hand.** [MediaPipe Hands](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds up to two hands in each frame and returns 21 landmarks per hand.
@@ -51,6 +53,8 @@ To add a gesture: add its name to `model/keypoint_classifier/keypoint_classifier
 
 ```bash
 python train.py             # retrains, prints precision and recall per sign, writes report.json
+python export_web.py        # copies the models and phrases to the browser version in docs/
+node tests/parity.mjs       # checks the browser classifiers give the same answers as Python
 python -m pytest tests      # preprocessing and typing logic
 ```
 
@@ -64,6 +68,8 @@ python -m pytest tests      # preprocessing and typing logic
 | `gesture_text/composer.py` | Steady-gesture voting and the typed message |
 | `gesture_text/drawing.py` | Hand overlays and the message bar |
 | `train.py` | Retrains the hand-sign model and writes an accuracy report |
+| `docs/` | The browser version, served by GitHub Pages: MediaPipe for the browser, and the same classifiers and typing rules in JavaScript |
+| `export_web.py` | Writes the models and phrases into `docs/` |
 | `model/` | Training data and the TensorFlow Lite models |
 
 ## Credits
