@@ -17,7 +17,7 @@ const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
 const [models, phrases] = await Promise.all(["models.json", "phrases.json"].map((f) => fetch(f).then((r) => r.json())));
 const composer = new Composer(phrases);
 const trail = [], motionVotes = [];
-let landmarker, fps = 0, last = performance.now();
+let landmarker, handSeen = false, fps = 0, last = performance.now();
 
 $("signs").innerHTML = Object.entries(phrases)
   .map(([sign, text]) => `<li data-sign="${sign}"><span>${sign.replace(":", ", moving ")}</span><span class="phrase">${text.trim() || "space"}</span></li>`)
@@ -37,20 +37,34 @@ addEventListener("keydown", (e) => {
   if (e.key === "c" || e.key === "C") { composer.clear(); render(); }
 });
 
-async function start() {
-  const btn = $("startBtn");
-  btn.disabled = true;
-  btn.textContent = "Starting…";
+// start loading the hand tracker straight away, so pressing the button only waits for the camera
+const trackerReady = loadTracker();
+
+async function loadTracker() {
+  const vision = await FilesetResolver.forVisionTasks(WASM);
+  const options = (delegate) => ({
+    baseOptions: { modelAssetPath: HAND_MODEL, delegate },
+    runningMode: "VIDEO", numHands: 2,
+    minHandDetectionConfidence: 0.7, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+  });
   try {
-    const [stream, vision] = await Promise.all([
-      navigator.mediaDevices.getUserMedia({ video: { width: 960, height: 540, facingMode: "user" }, audio: false }),
-      FilesetResolver.forVisionTasks(WASM),
-    ]);
-    landmarker = await HandLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: HAND_MODEL, delegate: "GPU" },
-      runningMode: "VIDEO", numHands: 2,
-      minHandDetectionConfidence: 0.7, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-    });
+    return await HandLandmarker.createFromOptions(vision, options("GPU"));
+  } catch {
+    return HandLandmarker.createFromOptions(vision, options("CPU")); // no usable GPU in this browser
+  }
+}
+
+async function start() {
+  const btn = $("startBtn"), note = $("startNote");
+  btn.disabled = true;
+  $("error").hidden = true;
+  btn.textContent = "Waiting for permission…";
+  note.textContent = "Your browser is asking to use the camera. Look for the prompt next to the address bar and choose Allow.";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 960, height: 540, facingMode: "user" }, audio: false });
+    btn.textContent = "Loading hand tracking…";
+    note.textContent = "Downloading the hand model, about 8 MB. This takes a few seconds the first time.";
+    landmarker = await trackerReady;
     video.srcObject = stream;
     await video.play();
     canvas.width = video.videoWidth;
@@ -61,10 +75,13 @@ async function start() {
   } catch (err) {
     btn.disabled = false;
     btn.textContent = "Try again";
+    note.textContent = "The video stays on this device. Hand tracking and the sign model run in your browser, and nothing is uploaded.";
     $("error").hidden = false;
-    $("error").textContent = err.name === "NotAllowedError"
-      ? "Camera access was blocked. Allow it in your browser's site settings, then try again."
-      : err.name === "NotFoundError" ? "No camera was found on this device." : `Could not start: ${err.message}`;
+    $("error").textContent =
+      err.name === "NotAllowedError" ? "Camera access was blocked. Click the camera icon in the address bar, allow it, then try again."
+      : err.name === "NotFoundError" ? "No camera was found on this device."
+      : err.name === "NotReadableError" ? "The camera is busy. Close other apps or tabs using it, then try again."
+      : `Could not start: ${err.message}`;
   }
 }
 
@@ -89,7 +106,8 @@ function frame(now) {
     skeleton(pts);
     handLabel(pts, sign, i === 0 && composer.leading() === sign.label);
   });
-  if (!result.landmarks.length) trail.push([0, 0]);
+  handSeen = result.landmarks.length > 0;
+  if (!handSeen) trail.push([0, 0]);
   if (trail.length > TRAIL) trail.shift();
 
   if (trail.length === TRAIL) {
@@ -116,8 +134,9 @@ function render() {
   $("message").innerHTML = msg ? escape(msg) : '<span class="placeholder">Hold a sign to type</span>';
   $("holdBar").style.width = `${composer.progress() * 100}%`;
   const phrase = leading && phrases[leading];
-  $("next").textContent = phrase !== undefined && phrase !== null && composer.progress() > 0
-    ? `${leading} types "${phrase.trim() || "space"}"` : " ";
+  $("next").textContent = !handSeen && landmarker ? "Show your hand to the camera"
+    : phrase !== undefined && phrase !== null && composer.progress() > 0 ? `Hold it: ${leading} types "${phrase.trim() || "space"}"`
+    : " ";
   for (const li of $("signs").children) li.classList.toggle("active", li.dataset.sign === leading);
 }
 
