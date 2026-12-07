@@ -53,19 +53,30 @@ def message_bar(frame, message: str, leading: str | None, progress: float, phras
         cv.putText(frame, f'{leading} -> "{phrase.strip() or "space"}"', (16, top + 78), FONT, 0.45, MUTED, 1, cv.LINE_AA)
 
 
+def label(frame, text: str, org, scale: float = 0.45):
+    """Text on a dark box, readable over any camera image."""
+    (w, h), base = cv.getTextSize(text, FONT, scale, 1)
+    x, y = org
+    cv.rectangle(frame, (x - 6, y - h - 6), (x + w + 6, y + base + 4), PANEL, -1)
+    cv.putText(frame, text, (x, y), FONT, scale, INK, 1, cv.LINE_AA)
+
+
 def status(frame, fps: float, recording: str | None, class_id: int | None):
     text = f"{fps:.0f} fps"
     if recording:
         text += f"  |  recording {recording}" + (f" as class {class_id}" if class_id is not None else ", press 0-9")
-    cv.putText(frame, text, (12, 26), FONT, 0.55, PANEL, 3, cv.LINE_AA)
-    cv.putText(frame, text, (12, 26), FONT, 0.55, INK, 1, cv.LINE_AA)
+    label(frame, text, (16, 28), 0.55)
+
+
+HELP = ("Backspace  delete    C  clear    Esc  quit",
+        "K / H, then 0-9  record a hand sign / motion    N  stop recording")
 
 
 def help_line(frame):
-    h, w = frame.shape[:2]
-    text = "Backspace: delete   C: clear   K/H: record hand sign / motion   N: stop recording   Esc: quit"
-    cv.putText(frame, text, (12, h - 92), FONT, 0.42, PANEL, 3, cv.LINE_AA)
-    cv.putText(frame, text, (12, h - 92), FONT, 0.42, INK, 1, cv.LINE_AA)
+    """Key help in two short lines just above the message bar."""
+    h, _ = frame.shape[:2]
+    for i, text in enumerate(HELP):
+        label(frame, text, (16, h - 128 + i * 24))
 
 
 def blank(width: int, height: int):
