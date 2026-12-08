@@ -45,6 +45,9 @@ assert.equal(handSign(hand("Close"), thumb, original).label, "Thumbs up");
 assert.equal(handSign(hand("Rest"), thumb, original).label, "Rest"); // what you taught wins
 assert.equal(handSign(hand("Close"), { categoryName: "Closed_Fist", score: 0.9 }, original).label, "Close");
 console.log("two hands, rest and ready-made gestures: ok");
+const { rankVoices } = await import("../docs/gesture.js");
+const names = ["Microsoft David - English (United States)", "Google Deutsch", "Google US English", "Microsoft Aria Online (Natural) - English (United States)"];
+assert.deepEqual(rankVoices(names.map((name) => ({ name, lang: name.includes("Deutsch") ? "de-DE" : "en-US" }))).map((v) => v.name), [names[3], names[2], names[0]]);
 
 // in-browser training: retrained on the shipped samples, it should read held-out signs about as well as train.py
 const { train, turn } = await import("../docs/train.js");

@@ -76,6 +76,14 @@ export function pickSign(hands, phrases) {
   return hand ? { label: hand.label, confidence: hand.confidence, hand } : null;
 }
 
+/** The device's English voices, most natural sounding first (the browser's default is often the most robotic). */
+export function rankVoices(voices) {
+  const score = ({ name, lang }) =>
+    (/natural|neural/i.test(name) ? 8 : /premium|enhanced|siri/i.test(name) ? 6 : /google/i.test(name) ? 4 : /samantha|daniel|karen/i.test(name) ? 2 : 0)
+    + (/^en[-_](US|GB)/i.test(lang) ? 1 : 0);
+  return voices.filter((v) => /^en/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+}
+
 /** Steady-gesture voting and the typed message (Python: Composer). */
 export class Composer {
   constructor(phrases, { window = 15, hold = 12, minConfidence = 0.8 } = {}) {

@@ -178,3 +178,5 @@ summary { font-weight: 500; cursor: pointer; }
 }
 .new-sign.pair { grid-template-columns: 1fr 1fr 1fr auto; }
 @media (max-width: 900px) { .new-sign.pair { grid-template-columns: minmax(0, 1fr); } }
+.voice { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; color: var(--text-2); }
+.voice select { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid rgba(24, 24, 22, 0.16); border-radius: 8px; font: inherit; font-size: 14px; background: var(--surface); color: var(--text); }

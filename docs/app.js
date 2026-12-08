@@ -1,4 +1,4 @@
-import { classify, Composer, EXTRA, EXTRA_PHRASES, handShape, handSign, motionShape, pairKey, pickSign, REST, toPixels } from "./gesture.js";
+import { classify, Composer, EXTRA, EXTRA_PHRASES, handShape, handSign, motionShape, pairKey, pickSign, rankVoices, REST, toPixels } from "./gesture.js";
 import { loadTracker } from "./tracker.js";
 import { train } from "./train.js";
 import { handIcon } from "./hands.js";
@@ -11,6 +11,7 @@ const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [
 const TIPS = new Set([4, 8, 12, 16, 20]);
 const GREEN = "#5ac85a", INK = "#f5f5f5", PANEL = "#1d1c1a", MUTED = "#969696";
 const STORE = "gesture-to-text:custom";  // this browser's phrases, recorded samples and trained model
+const VOICE = "gesture-to-text:voice";   // the voice chosen for Speak
 const TARGET = 150;                      // samples to record for a new sign
 const MIN_SAMPLES = 30;                  // fewer than this and a sign is left out of training
 
@@ -46,10 +47,28 @@ $("copyBtn").addEventListener("click", async () => {
   setTimeout(() => ($("copyBtn").textContent = "Copy"), 1500);
 });
 if ("speechSynthesis" in window) {
-  $("speakBtn").addEventListener("click", () => {
+  let voices = [];
+  const listVoices = () => { // the list arrives late in some browsers
+    voices = rankVoices(speechSynthesis.getVoices());
+    const chosen = localStorage.getItem(VOICE);
+    $("voice").innerHTML = voices.map((v) => `<option value="${escape(v.name)}">${escape(v.name.replace(/^Microsoft | - English.*$/g, ""))}${v.localService ? "" : " · online"}</option>`).join("");
+    if (voices.some((v) => v.name === chosen)) $("voice").value = chosen;
+    $("voiceRow").hidden = voices.length < 2;
+  };
+  const speak = (text) => {
     speechSynthesis.cancel();
-    if (composer.message) speechSynthesis.speak(new SpeechSynthesisUtterance(composer.message));
+    if (!text) return;
+    const say = new SpeechSynthesisUtterance(text);
+    say.voice = voices.find((v) => v.name === $("voice").value) ?? null;
+    speechSynthesis.speak(say);
+  };
+  listVoices();
+  speechSynthesis.addEventListener("voiceschanged", listVoices);
+  $("voice").addEventListener("change", () => {
+    localStorage.setItem(VOICE, $("voice").value);
+    speak(composer.message || "This is how I sound."); // let them hear the choice
   });
+  $("speakBtn").addEventListener("click", () => speak(composer.message));
 } else $("speakBtn").hidden = true;
 $("stopCameraBtn").addEventListener("click", stopCamera);
 addEventListener("keydown", (e) => {
@@ -86,7 +105,7 @@ async function start() {
   } catch (err) {
     btn.disabled = false;
     btn.textContent = "Try again";
-    note.textContent = "The video stays on this device. Hand tracking and the sign model run in your browser, and nothing is uploaded.";
+    note.textContent = "The video stays on this device. Hand tracking and the sign model run in your browser, and no video is uploaded.";
     $("error").hidden = false;
     $("error").textContent =
       err.name === "NotAllowedError" ? "Camera access was blocked. Click the camera icon in the address bar, allow it, then try again."

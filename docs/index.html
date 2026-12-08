@@ -26,7 +26,7 @@
     <canvas id="canvas" aria-hidden="true"></canvas>
     <div class="start" id="start">
       <button class="btn primary" id="startBtn" type="button">Turn on camera</button>
-      <p id="startNote">The video stays on this device. Hand tracking and the sign model run in your browser, and nothing is uploaded.</p>
+      <p id="startNote">The video stays on this device. Hand tracking and the sign model run in your browser, and no video is uploaded.</p>
       <p class="error" id="error" role="alert" hidden></p>
     </div>
     <div class="status" id="status" hidden></div>
@@ -49,6 +49,10 @@
         <button class="btn" id="copyBtn" type="button">Copy</button>
         <button class="btn" id="backBtn" type="button" title="Backspace">Delete last</button>
         <button class="btn" id="clearBtn" type="button" title="C">Clear</button>
+      </div>
+      <div id="voiceRow" hidden>
+        <label class="voice">Voice <select id="voice"></select></label>
+        <p class="hint">An online voice sends the message text to its provider.</p>
       </div>
     </section>
 
