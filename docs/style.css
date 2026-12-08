@@ -52,7 +52,46 @@ a { color: inherit; }
 kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text-3); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
 
 .signs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.signs li { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 8px 12px; border-radius: 8px; }
+.signs li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 4px 12px; border-radius: 8px; }
+.sign-name { display: flex; align-items: center; gap: 12px; }
+
+/* sign drawings (hands.js): each loops from an open hand into its sign */
+.hand { flex: none; overflow: visible; }
+.hand .f, .hand .palm { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5; }
+.signs li.active .hand .f, .signs li.active .hand .palm { stroke: var(--accent); }
+.hand .f { transform-box: fill-box; transform-origin: 50% 100%; animation: 3.2s ease-in-out infinite; }
+.hand .h { transform-box: view-box; transform-origin: 23px 44px; }
+.hand-open .h { animation: wave 1.6s ease-in-out infinite alternate; }
+.hand-close .f { animation-name: curl; }
+.hand-close .thumb { animation-name: thumb-across; }
+.hand-ok .index { animation-name: curl-half; }
+.hand-ok .thumb { animation-name: thumb-up; }
+.hand-point .middle, .hand-point .ring, .hand-point .pinky { animation-name: curl; }
+.hand-point .thumb { animation-name: thumb-across; }
+.hand-custom .f, .hand-custom .palm { stroke: var(--text-3); }
+.hand .tip { fill: var(--accent); }
+.hand .loop { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5; opacity: 0; animation: loop 3.2s ease-in-out infinite; }
+.signs li.active .hand .loop { stroke: var(--accent); }
+@keyframes loop { 0%, 30% { opacity: 0; } 42%, 78% { opacity: 1; } 90%, 100% { opacity: 0; } }
+.hand .orbit { transform-box: view-box; transform-origin: 14px 8px; animation: spin 1.6s linear infinite; }
+.hand .orbit-counter-clockwise { animation-direction: reverse; }
+.hand .orbit-move { animation-name: slide; animation-timing-function: ease-in-out; animation-direction: alternate; }
+@keyframes wave { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+@keyframes curl { 0%, 15% { transform: scaleY(1); } 40%, 80% { transform: scaleY(0.28); } 100% { transform: scaleY(1); } }
+@keyframes curl-half { 0%, 15% { transform: scaleY(1); } 40%, 80% { transform: scaleY(0.45); } 100% { transform: scaleY(1); } }
+@keyframes thumb-across { 0%, 15% { transform: rotate(0); } 40%, 80% { transform: rotate(75deg); } 100% { transform: rotate(0); } }
+@keyframes thumb-up { 0%, 15% { transform: rotate(0); } 40%, 80% { transform: rotate(42deg); } 100% { transform: rotate(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes slide { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  /* no movement: hold each sign's pose */
+  .hand .f, .hand .h, .hand .orbit { animation: none; }
+  .hand-close .f, .hand-point .middle, .hand-point .ring, .hand-point .pinky { transform: scaleY(0.28); }
+  .hand-close .thumb, .hand-point .thumb { transform: rotate(75deg); }
+  .hand-ok .index { transform: scaleY(0.45); }
+  .hand-ok .thumb { transform: rotate(42deg); }
+  .hand .loop { animation: none; opacity: 1; }
+}
 .signs li.active { background: var(--sunk); }
 .signs .phrase { color: var(--text-2); }
 .hint { color: var(--text-3); font-size: 13px; margin-top: 12px; }

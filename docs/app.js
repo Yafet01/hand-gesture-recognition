@@ -1,6 +1,7 @@
 import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
 import { classify, Composer, handShape, motionShape, toPixels } from "./gesture.js";
 import { train } from "./train.js";
+import { handIcon } from "./hands.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -239,7 +240,7 @@ function allLabels() { return [...new Set([...models.sign.labels, ...signModel.l
 function renderSigns() {
   $("signs").innerHTML = Object.entries(phrases)
     .filter(([sign]) => signModel.labels.includes(sign.split(":")[0]))
-    .map(([sign, text]) => `<li data-sign="${escape(sign)}"><span>${escape(sign.replace(":", ", moving "))}</span><span class="phrase">${escape(text.trim() || "space")}</span></li>`)
+    .map(([sign, text]) => `<li data-sign="${escape(sign)}"><span class="sign-name">${handIcon(sign)}${escape(sign.replace(":", ", moving "))}</span><span class="phrase">${escape(text.trim() || "space")}</span></li>`)
     .join("");
 }
 
