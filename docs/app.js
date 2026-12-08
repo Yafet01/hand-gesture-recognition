@@ -46,30 +46,64 @@ $("copyBtn").addEventListener("click", async () => {
   }
   setTimeout(() => ($("copyBtn").textContent = "Copy"), 1500);
 });
-if ("speechSynthesis" in window) {
-  let voices = [];
-  const listVoices = () => { // the list arrives late in some browsers
-    voices = rankVoices(speechSynthesis.getVoices());
-    const chosen = localStorage.getItem(VOICE);
-    $("voice").innerHTML = voices.map((v) => `<option value="${escape(v.name)}">${escape(v.name.replace(/^Microsoft | - English.*$/g, ""))}${v.localService ? "" : " · online"}</option>`).join("");
-    if (voices.some((v) => v.name === chosen)) $("voice").value = chosen;
-    $("voiceRow").hidden = voices.length < 2;
-  };
-  const speak = (text) => {
-    speechSynthesis.cancel();
-    if (!text) return;
-    const say = new SpeechSynthesisUtterance(text);
-    say.voice = voices.find((v) => v.name === $("voice").value) ?? null;
-    speechSynthesis.speak(say);
-  };
-  listVoices();
-  speechSynthesis.addEventListener("voiceschanged", listVoices);
-  $("voice").addEventListener("change", () => {
-    localStorage.setItem(VOICE, $("voice").value);
-    speak(composer.message || "This is how I sound."); // let them hear the choice
-  });
-  $("speakBtn").addEventListener("click", () => speak(composer.message));
-} else $("speakBtn").hidden = true;
+// ---- Speak: the device's own voices, or the natural voice in voice-worker.js ------------
+
+let voices = [], voiceWorker, spoken, player; // spoken: the last natural audio, so replaying is instant
+
+function listVoices() { // the device's list arrives late in some browsers
+  voices = rankVoices(window.speechSynthesis?.getVoices() ?? []);
+  const chosen = localStorage.getItem(VOICE);
+  $("voice").innerHTML = voices.map((v) => `<option value="${escape(v.name)}">${escape(v.name.replace(/^Microsoft | - English.*$/g, ""))}${v.localService ? "" : " · online"}</option>`).join("")
+    + '<option value="natural">Natural (92 MB download, once)</option>';
+  if (chosen === "natural" || voices.some((v) => v.name === chosen)) $("voice").value = chosen;
+}
+
+function speak(text) {
+  window.speechSynthesis?.cancel();
+  player?.pause();
+  if (!text) return;
+  if ($("voice").value === "natural") return speakNatural(text);
+  const say = new SpeechSynthesisUtterance(text);
+  say.voice = voices.find((v) => v.name === $("voice").value) ?? null;
+  window.speechSynthesis?.speak(say);
+}
+
+function speakNatural(text) {
+  if (spoken?.text === text) return play(spoken.url);
+  if (!voiceWorker) {
+    voiceWorker = new Worker(new URL("./voice-worker.js", import.meta.url), { type: "module" });
+    voiceWorker.onmessage = ({ data }) => {
+      if (data.progress != null) return ($("speakBtn").textContent = `Getting voice ${Math.round(data.progress)}%`);
+      if (data.error) return voiceFailed(data.error);
+      if (spoken) URL.revokeObjectURL(spoken.url);
+      spoken = { text: data.text, url: URL.createObjectURL(data.audio) };
+      play(spoken.url);
+    };
+    voiceWorker.onerror = (e) => { voiceWorker = undefined; voiceFailed(e.message); };
+  }
+  $("speakBtn").textContent = "Preparing…";
+  voiceWorker.postMessage(text);
+}
+
+function play(url) {
+  $("speakBtn").textContent = "Speak";
+  player = new Audio(url);
+  player.play().catch(() => ($("speakBtn").textContent = "Press to play")); // some browsers want a fresh click
+}
+
+function voiceFailed(reason) {
+  console.warn("Natural voice failed:", reason);
+  $("speakBtn").textContent = "Voice failed, try again";
+  setTimeout(() => ($("speakBtn").textContent = "Speak"), 3000);
+}
+
+listVoices();
+window.speechSynthesis?.addEventListener("voiceschanged", listVoices);
+$("voice").addEventListener("change", () => {
+  localStorage.setItem(VOICE, $("voice").value);
+  speak(composer.message || "This is how I sound."); // let them hear the choice
+});
+$("speakBtn").addEventListener("click", () => speak(composer.message));
 $("stopCameraBtn").addEventListener("click", stopCamera);
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea")) return; // Ctrl+C must copy, not clear
