@@ -48,3 +48,9 @@ def test_unmapped_gesture_types_nothing_and_editing():
     run(c, [(None, 0)] * 3 + [("Open", 1)] * 2)
     c.backspace()
     assert c.message == ""
+
+
+def test_flicker_while_holding_does_not_retype():
+    c = Composer({"Close": "Help"})
+    run(c, [("Close" if i % 20 < 13 else "Open", 0.95) for i in range(100)])
+    assert c.message == "Help"

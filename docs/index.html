@@ -77,9 +77,16 @@
     </table>
 
     <form class="new-sign" id="newSign">
-      <label>New sign <input id="newName" required maxlength="24" placeholder="Thumbs up" autocomplete="off"></label>
+      <label>New sign <input id="newName" required maxlength="24" placeholder="Pinch" autocomplete="off"></label>
       <label>Types <input id="newPhrase" required maxlength="60" placeholder="Thank you" autocomplete="off"></label>
       <button class="btn" type="submit">Record</button>
+    </form>
+
+    <form class="new-sign pair" id="newPair">
+      <label>One hand <select id="pairA"></select></label>
+      <label>Other hand <select id="pairB"></select></label>
+      <label>Types <input id="pairPhrase" required maxlength="60" placeholder="Good morning" autocomplete="off"></label>
+      <button class="btn" type="submit">Add two-hand sign</button>
     </form>
 
     <div class="recorder" id="recorder" hidden>
@@ -100,7 +107,7 @@
     <summary>How to use it</summary>
     <ol class="steps">
       <li>Press <b>Turn on camera</b> and allow it when the browser asks.</li>
-      <li>Show one hand, either one, in good light and about an arm's length away.</li>
+      <li>Show one hand, or both, in good light and about an arm's length away.</li>
       <li>Hold a sign still until the green bar fills. Its phrase is typed.</li>
       <li>Drop your hand or change sign before typing the same one again.</li>
       <li><b>Speak</b> reads the message aloud. <b>Copy</b> lets you paste it elsewhere.</li>
@@ -110,6 +117,8 @@
     <summary>Teach it your own signs</summary>
     <ol class="steps">
       <li><b>Change a phrase</b> by editing it in Your signs. It saves as you type.</li>
+      <li><b>Stop a relaxed hand from typing:</b> press <b>Record</b> on the Rest row, rest your hand in the ways you usually do, then <b>Train</b>.</li>
+      <li><b>Use both hands:</b> pick a sign for each hand under the table and give the pair its own phrase.</li>
       <li><b>Add a sign:</b> type its name and phrase, press <b>Record</b>, and move your hand slowly until the count reaches 150.</li>
       <li><b>Train.</b> It takes a few seconds, then shows how often each sign is read right.</li>
       <li><b>Fix a misread sign</b> with <b>Record more</b>, then train again.</li>

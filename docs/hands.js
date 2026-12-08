@@ -1,13 +1,14 @@
 // Small animated drawings of each sign for the Signs list. Each one loops from an open hand into the sign.
 // The poses are CSS animations in style.css (.hand-*); with reduced motion the hand just shows the sign.
 
-const KINDS = { Open: "open", Close: "close", OK: "ok", Point: "point" };
+const KINDS = { Open: "open", Close: "close", OK: "ok", Point: "point", Rest: "rest", "Thumbs up": "up", "Thumbs down": "down", Victory: "victory", "I love you": "love" };
 
 // one finger: a capsule whose base sits behind the palm, so shrinking it from the base reads as curling
 const finger = (cls, x, y, h) => `<rect class="f ${cls}" x="${x}" y="${y}" width="5" height="${h}" rx="2.5"/>`;
 
 /** SVG markup for a sign. "Point:Clockwise" and other motions add a moving fingertip; signs you made get a plain hand. */
 export function handIcon(sign) {
+  if (sign.includes("+")) return `<span class="hands">${sign.split("+").map(handIcon).join("")}</span>`;
   const [base, motion] = sign.split(":");
   const kind = KINDS[base] ?? "custom";
   const orbit = kind === "point" && motion && motion !== "Stop"

@@ -1,10 +1,8 @@
-import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
-import { classify, Composer, handShape, motionShape, toPixels } from "./gesture.js";
+import { classify, Composer, EXTRA, EXTRA_PHRASES, handShape, handSign, motionShape, pairKey, pickSign, REST, toPixels } from "./gesture.js";
+import { loadTracker } from "./tracker.js";
 import { train } from "./train.js";
 import { handIcon } from "./hands.js";
 
-const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
-const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const TRAIL = 16;          // fingertip positions the motion classifier reads
 const POINT = "Point";     // the sign whose fingertip is tracked for motion
 const INDEX_TIP = 8;
@@ -21,12 +19,15 @@ const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
 
 const [models, basePhrases] = await Promise.all(["models.json", "phrases.json"].map((f) => fetch(f).then((r) => r.json())));
 let saved = load();
-const phrases = { ...(saved.phrases ?? basePhrases) }; // the composer keeps this object, so edits change it in place
+const defaults = { ...basePhrases, ...EXTRA_PHRASES };
+const READY = Object.values(EXTRA);            // signs MediaPipe knows without training
+const phrases = withDefaults(saved);           // the composer keeps this object, so edits change it in place
 const outdated = dropOutdated(saved);
 let signModel = saved.model ?? models.sign;
 const composer = new Composer(phrases);
 const trail = [], motionVotes = [];
-let landmarker, running = false, recording = null, seen = null, frameNo = 0, videoTime = -1, loop = 0;
+let tracker, running = false, recording = null, seen = null, frameNo = 0, videoTime = -1, loop = 0;
+let hands = [], busy = false, camera = 0;     // camera counts restarts, so a late result is thrown away
 
 renderSigns();
 renderTable();
@@ -59,20 +60,7 @@ addEventListener("keydown", (e) => {
 
 // start loading the hand tracker straight away, so pressing the button only waits for the camera
 const trackerReady = loadTracker();
-
-async function loadTracker() {
-  const vision = await FilesetResolver.forVisionTasks(WASM);
-  const options = (delegate) => ({
-    baseOptions: { modelAssetPath: HAND_MODEL, delegate },
-    runningMode: "VIDEO", numHands: 2,
-    minHandDetectionConfidence: 0.7, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-  });
-  try {
-    return await HandLandmarker.createFromOptions(vision, options("GPU"));
-  } catch {
-    return HandLandmarker.createFromOptions(vision, options("CPU")); // no usable GPU in this browser
-  }
-}
+trackerReady.catch(() => {}); // reported when the camera is turned on
 
 async function start() {
   if (running) return;
@@ -85,7 +73,7 @@ async function start() {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 960, height: 540, facingMode: "user" }, audio: false });
     btn.textContent = "Loading hand tracking…";
     note.textContent = "Downloading the hand model, about 8 MB. This takes a few seconds the first time.";
-    landmarker = await trackerReady;
+    tracker = await trackerReady;
     video.srcObject = stream;
     await video.play();
     canvas.width = video.videoWidth;
@@ -111,11 +99,12 @@ async function start() {
 function stopCamera() {
   stopRecording();
   running = false;
+  camera++;
   cancelAnimationFrame(loop);
   video.srcObject?.getTracks().forEach((t) => t.stop());
   video.srcObject = null;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  trail.length = motionVotes.length = composer.votes.length = 0;
+  trail.length = motionVotes.length = composer.votes.length = hands.length = 0;
   seen = null;
   $("start").hidden = false;
   $("startBtn").disabled = false;
@@ -127,34 +116,58 @@ function stopCamera() {
 
 function frame(now) {
   loop = requestAnimationFrame(frame);
-  if (video.currentTime === videoTime) return; // the screen refreshes faster than the camera: skip repeats
+  draw(now);
+  if (busy || video.currentTime === videoTime) return; // one frame at a time, and never the same one twice
   videoTime = video.currentTime;
-  const w = canvas.width, h = canvas.height;
-  const result = landmarker.detectForVideo(video, now);
+  busy = true;
+  const session = camera;
+  tracker.detect(video, now)
+    .then((result) => { if (running && session === camera) update(result, performance.now()); })
+    .catch((err) => {
+      if (session !== camera) return;
+      stopCamera();
+      $("error").hidden = false;
+      $("error").textContent = `Hand tracking stopped: ${err.message}. Reload the page to try again.`;
+    })
+    .finally(() => (busy = false));
+}
 
+/** Runs on every screen refresh: the live picture with the latest hands on top. */
+function draw(now) {
+  const w = canvas.width, h = canvas.height;
   ctx.save();
   ctx.scale(-1, 1); // mirror, so moving right moves right on screen
   ctx.drawImage(video, -w, 0, w, h);
   ctx.restore();
+  const leading = composer.leading();
+  for (const hand of hands) {
+    skeleton(hand.pts);
+    handLabel(hand.pts, hand, leading?.split("+").includes(hand.label));
+  }
+  drawTrail();
+  $("status").hidden = !recording;
+  if (recording) $("status").textContent = now < recording.from ? `Get ready: ${recording.label}` : `Recording ${recording.label}: ${recording.count} of ${TARGET}`;
+}
 
-  let typed = null, conf = 0, pointing = false;
-  seen = null;
-  frameNo++;
-  result.landmarks.forEach((lm, i) => {
+/** Runs on every analysed camera frame. */
+function update(result, now) {
+  const w = canvas.width, h = canvas.height;
+  hands = result.landmarks.map((lm, i) => {
     const pts = toPixels(lm, w, h);
     const shape = handShape(pts);
-    const sign = classify(signModel, shape);
-    if (i === 0 && recording && now > recording.from && frameNo % 2 === 0) recordSample(shape); // every other frame, for variety
-    if (i === 0) { // the first hand drives typing and motion
-      [typed, conf] = [sign.label, sign.confidence];
-      seen = sign;
-      pointing = sign.label === POINT;
-      trail.push(pointing ? pts[INDEX_TIP] : [0, 0]);
-    }
-    skeleton(pts);
-    handLabel(pts, sign, i === 0 && composer.leading() === sign.label);
-  });
-  if (!result.landmarks.length) trail.push([0, 0]);
+    return { pts, shape, ...handSign(classify(signModel, shape), result.gestures[i], models.sign.labels) };
+  }).sort((a, b) => a.pts[0][0] - b.pts[0][0]); // left to right: the tracker's own order can swap between frames
+
+  frameNo++;
+  if (recording && now > recording.from && frameNo % 2 === 0) { // every other frame, for variety
+    if (recording.label === REST) hands.forEach((hand) => recordSample(hand.shape)); // either hand can rest
+    else if (hands.length === 1) recordSample(hands[0].shape);
+  }
+
+  seen = pickSign(hands, phrases);
+  let typed = seen?.label ?? null;
+  const pointing = typed === POINT;
+  trail.push(pointing ? seen.hand.pts[INDEX_TIP] : [0, 0]);
   if (trail.length > TRAIL) trail.shift();
 
   if (trail.length === TRAIL) {
@@ -166,11 +179,7 @@ function frame(now) {
     const label = `${POINT}:${mostCommon(motionVotes)}`;
     typed = label in phrases ? label : POINT;
   }
-  if (!recording) composer.update(typed, conf); // no typing while recording samples
-  drawTrail();
-
-  $("status").hidden = !recording;
-  if (recording) $("status").textContent = now < recording.from ? `Get ready: ${recording.label}` : `Recording ${recording.label}: ${recording.count} of ${TARGET}`;
+  if (!recording) composer.update(typed, seen?.confidence ?? 0); // no typing while recording samples
   render();
 }
 
@@ -195,12 +204,14 @@ function coach(leading) {
     $("liveIcon").innerHTML = label ? handIcon(label) : "";
   }
   const phrase = leading && phrases[leading];
-  const text = recording ? `Recording ${recording.label}. Typing is paused.`
+  const nice = (name) => name.replace("+", " and ");
+  const text = recording ? (recording.label !== REST && hands.length > 1 ? "Show just one hand to record" : `Recording ${recording.label}. Typing is paused.`)
     : !seen ? "Show your hand to the camera"
-    : !leading ? `Not sure yet: ${seen.label} ${Math.round(seen.confidence * 100)}%. Face your palm to the camera and hold still.`
-    : !phrase ? `${leading} types nothing`
+    : (leading ?? seen.label) === REST ? "Hand at rest. Nothing is typed."
+    : !leading ? `Not sure yet: ${nice(seen.label)} ${Math.round(seen.confidence * 100)}%. Face your palm to the camera and hold still.`
+    : !phrase ? `${nice(leading)} types nothing`
     : !composer.armed && composer.last === leading ? `Typed "${phrase.trim() || "space"}". Drop your hand to type it again.`
-    : `Hold it: ${leading} types "${phrase.trim() || "space"}"`;
+    : `Hold it: ${nice(leading)} types "${phrase.trim() || "space"}"`;
   if ($("next").textContent !== text) $("next").textContent = text;
 }
 
@@ -283,37 +294,67 @@ function dropOutdated(data) {
   return true;
 }
 
+/** Saved phrases, plus the ready-made gestures' phrases for anyone who saved before they existed. */
+function withDefaults(data) {
+  if (!data.phrases) return { ...defaults };
+  return { ...(data.gestures ? {} : EXTRA_PHRASES), ...data.phrases };
+}
+
+function savePhrases() {
+  saved.phrases = { ...phrases };
+  saved.gestures = true;
+  save();
+}
+
 function builtIn(label) { return models.sign.labels.includes(label); }
-function allLabels() { return [...new Set([...models.sign.labels, ...signModel.labels, ...Object.keys(saved.samples ?? {})])]; }
+function usable(label) { return signModel.labels.includes(label) || READY.includes(label); } // can be recognised now
+function allLabels() { return [...new Set([...models.sign.labels, ...READY, REST, ...signModel.labels, ...Object.keys(saved.samples ?? {})])]; }
 
 function renderSigns() {
   $("signs").innerHTML = Object.entries(phrases)
-    .filter(([sign]) => signModel.labels.includes(sign.split(":")[0]))
-    .map(([sign, text]) => `<li data-sign="${escape(sign)}">${handIcon(sign)}<span class="phrase">${escape(text.trim() || "space")}</span><span class="name">${escape(sign.replace(":", ", moving "))}</span></li>`)
+    .filter(([sign]) => sign.split(":")[0].split("+").every(usable))
+    .map(([sign, text]) => `<li data-sign="${escape(sign)}">${handIcon(sign)}<span class="phrase">${escape(text.trim() || "space")}</span><span class="name">${escape(sign.replace(":", ", moving ").replace("+", " + "))}</span></li>`)
     .join("");
 }
 
+function row(label, name, phraseCell, samples, read, buttons) {
+  return `<tr data-label="${escape(label)}">
+      <td><span class="sign-name">${handIcon(label)}${name}</span></td>
+      <td>${phraseCell}</td>
+      <td class="num">${samples}</td>
+      <td class="num">${read}</td>
+      <td>${buttons}</td>
+    </tr>`;
+}
+
 function renderTable() {
-  $("signRows").innerHTML = allLabels().map((label) => {
+  const muted = (text, title) => `<span class="muted"${title ? ` title="${title}"` : ""}>${text}</span>`;
+  const input = (label) => `<input aria-label="What ${escape(label)} types" value="${escape(phrases[label] ?? "")}" placeholder="Types nothing" maxlength="60">`;
+  const remove = ' <button class="btn small" data-act="delete" type="button">Delete</button>';
+  const single = allLabels().map((label) => {
     const n = saved.samples?.[label]?.length ?? 0;
     const r = saved.recall?.[label];
-    const read = signModel.labels.includes(label) ? (r == null ? '<span class="muted" title="Shown after you train in this browser">–</span>' : `${Math.round(r * 100)}%`) : '<span class="muted">Train to use</span>';
-    return `<tr data-label="${escape(label)}">
-      <td><span class="sign-name">${handIcon(label)}${escape(label)}${builtIn(label) ? "" : ' <span class="muted">yours</span>'}</span></td>
-      <td><input aria-label="What ${escape(label)} types" value="${escape(phrases[label] ?? "")}" placeholder="Types nothing" maxlength="60"></td>
-      <td class="num">${n || '<span class="muted">0</span>'}</td>
-      <td class="num">${read}</td>
-      <td><button class="btn small" data-act="more" type="button">Record more</button>${builtIn(label) ? "" : ' <button class="btn small" data-act="delete" type="button">Delete</button>'}</td>
-    </tr>`;
-  }).join("");
+    const read = signModel.labels.includes(label) ? (r == null ? muted("–", "Shown after you train in this browser") : `${Math.round(r * 100)}%`)
+      : READY.includes(label) ? muted("Built in") : muted("Train to use");
+    const mine = !builtIn(label) && !READY.includes(label) && label !== REST;
+    return row(label, `${escape(label)}${mine ? ` ${muted("yours")}` : ""}`,
+      label === REST ? muted("Never types. Record your relaxed hand, then Train.") : input(label),
+      n || muted("0"), read,
+      `<button class="btn small" data-act="more" type="button">${n ? "Record more" : "Record"}</button>${mine || (!builtIn(label) && n) ? remove : ""}`);
+  });
+  const pairs = Object.keys(phrases).filter((k) => k.includes("+"))
+    .map((k) => row(k, `${escape(k.replace("+", " + "))} ${muted("both hands")}`, input(k), "", "", remove));
+  $("signRows").innerHTML = [...single, ...pairs].join("");
+
+  const options = allLabels().filter((l) => l !== REST && usable(l)).map((l) => `<option>${escape(l)}</option>`).join("");
+  $("pairA").innerHTML = $("pairB").innerHTML = options;
 }
 
 $("signRows").addEventListener("input", (e) => {
   const label = e.target.closest("tr").dataset.label;
   if (e.target.value.trim()) phrases[label] = e.target.value;
   else delete phrases[label]; // an empty phrase means the sign types nothing
-  saved.phrases = { ...phrases };
-  save();
+  savePhrases();
   renderSigns();
 });
 
@@ -322,24 +363,35 @@ $("signRows").addEventListener("click", (e) => {
   if (!act) return;
   const label = e.target.closest("tr").dataset.label;
   if (act === "more") return record(label);
-  if (!confirm(`Delete ${label} and its recorded samples? This cannot be undone.`)) return;
+  const pair = label.includes("+"), keeps = READY.includes(label) || label === REST; // these rows stay: only samples go
+  if (!confirm(pair ? `Delete the two-hand sign ${label.replace("+", " + ")}?` : `Delete ${keeps ? "your samples of " : ""}${label}${keeps ? "" : " and its recorded samples"}? This cannot be undone.`)) return;
   if (saved.samples) delete saved.samples[label];
-  delete phrases[label];
-  saved.phrases = { ...phrases };
-  save();
+  if (!keeps) {
+    // a sign that goes away takes its two-hand signs with it
+    for (const key of Object.keys(phrases)) if (key === label || (!pair && key.split("+").includes(label))) delete phrases[key];
+  }
+  savePhrases();
   renderSigns();
   renderTable();
   if (signModel.labels.includes(label)) $("trainText").textContent = `Train again to take ${label} out of the model.`;
 });
 
+$("newPair").addEventListener("submit", (e) => {
+  e.preventDefault();
+  phrases[pairKey($("pairA").value, $("pairB").value)] = $("pairPhrase").value;
+  savePhrases();
+  $("pairPhrase").value = "";
+  renderSigns();
+  renderTable();
+});
+
 $("newSign").addEventListener("submit", (e) => {
   e.preventDefault();
   const label = $("newName").value.trim(), phrase = $("newPhrase").value;
-  if (label.includes(":")) return ($("trainText").textContent = "A sign name cannot contain a colon.");
-  if (allLabels().includes(label)) return ($("trainText").textContent = `${label} already exists. Use Record more on its row.`);
+  if (/[:+]/.test(label)) return ($("trainText").textContent = "A sign name cannot contain : or +.");
+  if (allLabels().includes(label)) return ($("trainText").textContent = `${label} already exists. Use Record on its row.`);
   phrases[label] = phrase;
-  saved.phrases = { ...phrases };
-  save();
+  savePhrases();
   $("newName").value = $("newPhrase").value = "";
   record(label);
 });
@@ -358,6 +410,7 @@ async function record(label) {
 }
 
 function recordSample(shape) {
+  if (!recording) return; // the other hand may have just completed the set
   const samples = (saved.samples ??= {});
   (samples[recording.label] ??= []).push(shape.map((v) => Math.round(v * 1000) / 1000));
   recording.count++;
@@ -428,7 +481,7 @@ $("importFile").addEventListener("change", async (e) => {
     if (!valid(data)) throw new Error("not a signs file exported from this page");
     saved = data;
     Object.keys(phrases).forEach((k) => delete phrases[k]);
-    Object.assign(phrases, data.phrases ?? basePhrases);
+    Object.assign(phrases, withDefaults(data));
     dropOutdated(data);
     signModel = data.model ?? models.sign;
     save();
@@ -462,11 +515,11 @@ function valid(d) {
 }
 
 $("resetBtn").addEventListener("click", () => {
-  if (!confirm("Remove your signs, samples and phrases, and go back to the original four signs?")) return;
+  if (!confirm("Remove your signs, samples and phrases, and go back to the original signs?")) return;
   localStorage.removeItem(STORE);
   saved = {};
   Object.keys(phrases).forEach((k) => delete phrases[k]);
-  Object.assign(phrases, basePhrases);
+  Object.assign(phrases, defaults);
   signModel = models.sign;
   renderSigns();
   renderTable();

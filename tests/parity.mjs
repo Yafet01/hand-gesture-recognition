@@ -25,8 +25,26 @@ for (let i = 0; i < 20; i++) c.update("Open", 0.95);
 for (let i = 0; i < 15; i++) c.update(null);
 for (let i = 0; i < 12; i++) c.update("Open", 0.95);
 assert.equal(c.message, "Hello Hello");
+// a sign that flickers must not type again and again
+const f = new Composer({ Close: "Help" });
+for (let i = 0; i < 100; i++) f.update(i % 20 < 13 ? "Close" : "Open", 0.95);
+assert.equal(f.message, "Help");
 assert.deepEqual(handShape([[10, 10], [12, 6]]), [0, 0, 0.5, -1]);
 console.log("composer and features: ok");
+
+// two hands, a resting hand and MediaPipe's gestures
+const { pickSign, handSign } = await import("../docs/gesture.js");
+const hand = (label, confidence = 0.9) => ({ label, confidence });
+const both = pickSign([hand("Open"), hand("OK", 0.85)], { "OK+Open": "Good morning" });
+assert.deepEqual([both.label, both.confidence], ["OK+Open", 0.85]); // either hand order
+assert.equal(pickSign([hand("Open"), hand("OK")], {}).label, "Open"); // no phrase for the pair: the left hand
+assert.equal(pickSign([hand("Rest"), hand("OK")], {}).label, "OK"); // a resting hand never takes over
+assert.equal(pickSign([], {}), null);
+const original = ["Open", "Close", "Point", "OK"], thumb = { categoryName: "Thumb_Up", score: 0.7 };
+assert.equal(handSign(hand("Close"), thumb, original).label, "Thumbs up");
+assert.equal(handSign(hand("Rest"), thumb, original).label, "Rest"); // what you taught wins
+assert.equal(handSign(hand("Close"), { categoryName: "Closed_Fist", score: 0.9 }, original).label, "Close");
+console.log("two hands, rest and ready-made gestures: ok");
 
 // in-browser training: retrained on the shipped samples, it should read held-out signs about as well as train.py
 const { train, turn } = await import("../docs/train.js");

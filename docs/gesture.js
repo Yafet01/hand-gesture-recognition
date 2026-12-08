@@ -49,6 +49,33 @@ export function motionShape(trail, width, height) {
   return trail.flatMap(([x, y]) => [(x - x0) / width, (y - y0) / height]);
 }
 
+export const REST = "Rest"; // a relaxed hand, recorded by the user: it types nothing
+
+// MediaPipe gestures our own model has no class for, and what they type to begin with
+export const EXTRA = { Thumb_Up: "Thumbs up", Thumb_Down: "Thumbs down", Victory: "Victory", ILoveYou: "I love you" };
+export const EXTRA_PHRASES = { "Thumbs up": "Yes", "Thumbs down": "No", Victory: "Peace", "I love you": "I love you" };
+
+/** One hand's sign: one you taught first, then MediaPipe's ready-made gesture, then the original four. */
+export function handSign(sign, gesture, original) {
+  if (!original.includes(sign.label) && sign.confidence >= 0.8) return sign;
+  const extra = gesture && EXTRA[gesture.categoryName];
+  return extra && gesture.score >= 0.45 ? { label: extra, confidence: Math.max(0.8, gesture.score) } : sign;
+}
+
+/** The name of a two-hand sign. Sorted, so it does not matter which hand makes which. */
+export const pairKey = (a, b) => [a, b].sort().join("+");
+
+/** What the hands (left to right) say together: a two-hand sign if it has a phrase, else the first hand not at rest. */
+export function pickSign(hands, phrases) {
+  const active = hands.filter((h) => h.label !== REST);
+  if (active.length === 2) {
+    const label = pairKey(active[0].label, active[1].label);
+    if (label in phrases) return { label, confidence: Math.min(active[0].confidence, active[1].confidence), hand: active[0] };
+  }
+  const hand = active[0] ?? hands[0];
+  return hand ? { label: hand.label, confidence: hand.confidence, hand } : null;
+}
+
 /** Steady-gesture voting and the typed message (Python: Composer). */
 export class Composer {
   constructor(phrases, { window = 15, hold = 12, minConfidence = 0.8 } = {}) {
@@ -75,7 +102,9 @@ export class Composer {
     if (this.votes.length > this.window) this.votes.shift();
     const [winner, count] = this.winner();
     const stable = count >= this.hold ? winner : null;
-    if (stable !== this.last) [this.armed, this.last] = [true, stable];
+    // another steady sign, or the typed one all but gone: a few flickering frames are not a release
+    const released = !stable && this.votes.filter((v) => v === this.last).length <= this.window - this.hold;
+    if (released || (stable && stable !== this.last)) [this.armed, this.last] = [true, stable];
     if (stable && this.armed && stable in this.phrases) {
       this.armed = false;
       this.text.push(this.phrases[stable]);

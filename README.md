@@ -12,7 +12,11 @@ The web version can be customised the same way as the Python app, without instal
 2. **Teach a new sign:** type its name and phrase, press **Record**, and move the sign slowly in front of the camera until 150 samples are captured.
 3. **Train:** press **Train**. The network is retrained in the browser on the shipped samples plus yours (a few seconds) and shows how often each sign is read right on held-back samples.
 4. **Fix a weak sign:** **Record more** on its row, then train again.
-5. **Keep it:** everything is saved in the browser. **Export** writes a file you can **Import** elsewhere, and **Reset** restores the original four signs.
+5. **Stop a relaxed hand from typing:** press **Record** on the *Rest* row, rest your hand the ways you usually do, then train.
+6. **Use both hands:** pick a sign for each hand under the table and give the pair its own phrase.
+7. **Keep it:** everything is saved in the browser. **Export** writes a file you can **Import** elsewhere, and **Reset** restores the original signs.
+
+The web version also reads thumbs up, thumbs down, victory and "I love you" with MediaPipe's Gesture Recognizer, and runs hand tracking in a Web Worker. These, the Rest sign and two-hand signs are web only; the Python app reads the four signs it was trained on.
 
 ## How it works
 

@@ -33,7 +33,9 @@ class Composer:
         self._votes.append(label if label and confidence >= self.min_confidence else None)
         winner, count = Counter(self._votes).most_common(1)[0]
         stable = winner if count >= self.hold else None
-        if stable != self._last:  # the steady gesture changed, so typing is allowed again
+        # another steady gesture, or the typed one all but gone: a few flickering frames are not a release
+        released = stable is None and self._votes.count(self._last) <= self.window - self.hold
+        if released or (stable is not None and stable != self._last):
             self._armed, self._last = True, stable
         if stable and self._armed and stable in self.phrases:
             self._armed = False
