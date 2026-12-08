@@ -84,6 +84,12 @@ export function rankVoices(voices) {
   return voices.filter((v) => /^en/i.test(v.lang)).sort((a, b) => score(b) - score(a));
 }
 
+/** Votes needed to type, given the milliseconds between analysed frames: about half a second on any device. */
+export function holdFor(pace) {
+  const hold = Math.min(12, Math.max(6, Math.round(500 / pace)));
+  return { hold, window: Math.round(hold * 1.25) };
+}
+
 /** Steady-gesture voting and the typed message (Python: Composer). */
 export class Composer {
   constructor(phrases, { window = 15, hold = 12, minConfidence = 0.8 } = {}) {
@@ -107,7 +113,7 @@ export class Composer {
 
   update(label, confidence = 1) {
     this.votes.push(label && confidence >= this.minConfidence ? label : null);
-    if (this.votes.length > this.window) this.votes.shift();
+    while (this.votes.length > this.window) this.votes.shift(); // the window can shrink on a slow device
     const [winner, count] = this.winner();
     const stable = count >= this.hold ? winner : null;
     // another steady sign, or the typed one all but gone: a few flickering frames are not a release

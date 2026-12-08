@@ -7,16 +7,12 @@ const MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_recognize
 
 export async function createRecognizer(inModule) {
   const vision = await FilesetResolver.forVisionTasks(WASM, inModule); // a module worker needs the module build
-  const options = (delegate) => ({
-    baseOptions: { modelAssetPath: MODEL, delegate },
+  // The processor, not the graphics chip: on some PCs the GPU misses hands the CPU reads with 90% confidence.
+  return GestureRecognizer.createFromOptions(vision, {
+    baseOptions: { modelAssetPath: MODEL, delegate: "CPU" },
     runningMode: "VIDEO", numHands: 2,
     minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
-  try {
-    return await GestureRecognizer.createFromOptions(vision, options("GPU"));
-  } catch {
-    return GestureRecognizer.createFromOptions(vision, options("CPU")); // no usable GPU in this browser
-  }
 }
 
 /** One frame as plain data, so it can be posted between threads. */

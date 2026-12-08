@@ -30,6 +30,8 @@ const f = new Composer({ Close: "Help" });
 for (let i = 0; i < 100; i++) f.update(i % 20 < 13 ? "Close" : "Open", 0.95);
 assert.equal(f.message, "Help");
 assert.deepEqual(handShape([[10, 10], [12, 6]]), [0, 0, 0.5, -1]);
+const { holdFor } = await import("../docs/gesture.js");
+assert.deepEqual([holdFor(33), holdFor(80), holdFor(300)], [{ hold: 12, window: 15 }, { hold: 6, window: 8 }, { hold: 6, window: 8 }]);
 console.log("composer and features: ok");
 
 // two hands, a resting hand and MediaPipe's gestures

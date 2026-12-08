@@ -1,4 +1,4 @@
-import { classify, Composer, EXTRA, EXTRA_PHRASES, handShape, handSign, motionShape, pairKey, pickSign, rankVoices, REST, toPixels } from "./gesture.js";
+import { classify, Composer, EXTRA, EXTRA_PHRASES, handShape, handSign, holdFor, motionShape, pairKey, pickSign, rankVoices, REST, toPixels } from "./gesture.js";
 import { loadTracker } from "./tracker.js";
 import { train } from "./train.js";
 import { handIcon } from "./hands.js";
@@ -29,6 +29,7 @@ const composer = new Composer(phrases);
 const trail = [], motionVotes = [];
 let tracker, running = false, recording = null, seen = null, frameNo = 0, videoTime = -1, loop = 0;
 let hands = [], busy = false, camera = 0;     // camera counts restarts, so a late result is thrown away
+let pace = 33, lastResult = 0;                 // typical milliseconds between analysed frames
 
 renderSigns();
 renderTable();
@@ -205,6 +206,9 @@ function draw(now) {
 /** Runs on every analysed camera frame. */
 function update(result, now) {
   const w = canvas.width, h = canvas.height;
+  if (now - lastResult < 500) pace += (now - lastResult - pace) * 0.2; // a longer gap is a pause, not the pace
+  lastResult = now;
+  Object.assign(composer, holdFor(pace));
   hands = result.landmarks.map((lm, i) => {
     const pts = toPixels(lm, w, h);
     const shape = handShape(pts);
