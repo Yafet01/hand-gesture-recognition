@@ -16,8 +16,8 @@ from gesture_text.classifiers import Classifier, MODEL_DIR
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
-SIGN_VERSION = 2
-BROWSER_PER_CLASS = 1000  # more reads strangers a little better but makes Train slower
+SIGN_VERSION = 3
+BROWSER_PER_CLASS = 800  # more reads strangers a little better but makes Train slower
 MODELS = {
     "sign": ("keypoint_classifier", "keypoint.csv", 42),
     "motion": ("point_history_classifier", "point_history.csv", 32),

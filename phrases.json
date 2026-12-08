@@ -2,5 +2,8 @@
   "Open": "Hello",
   "Close": "Help",
   "OK": "Okay",
-  "Point": "Me"
+  "Point": "Me",
+  "Thumbs up": "Yes",
+  "Thumbs down": "No",
+  "Victory": "Peace"
 }

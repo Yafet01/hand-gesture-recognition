@@ -14,9 +14,11 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent
-SOURCES = {"palm": 0, "stop": 0, "fist": 1, "one": 2, "ok": 3}  # HaGRID gesture -> Open, Close, Point, OK
-REST = 4                                                       # HaGRID "no_gesture": any hand not signing
-PER_CLASS = {"train": 9000, "test": 2500}
+# HaGRID gesture -> class in keypoint_classifier_label.csv: Open, Close, Point, OK, Thumbs up, Thumbs down, Victory
+SOURCES = {"palm": 0, "stop": 0, "fist": 1, "one": 2, "ok": 3, "like": 5, "dislike": 6, "peace": 7}
+REST = 4  # HaGRID "no_gesture": any hand not signing
+CLASSES = 8
+PER_CLASS = {"train": 7000, "test": 2500}
 
 
 def sample(z, split, rng):
@@ -43,7 +45,7 @@ def sample(z, split, rng):
     typical = {i: np.median(g) for i, g in zip(ids, np.split(ratio[upright][order], start[1:]))}
     portrait = np.array([typical.get(i, 0) < 0.55 for i in person])
 
-    keep = np.concatenate([rng.permutation(np.flatnonzero(y == k))[:PER_CLASS[split]] for k in range(REST + 1)])
+    keep = np.concatenate([rng.permutation(np.flatnonzero(y == k))[:PER_CLASS[split]] for k in range(CLASSES)])
     size = np.where(portrait[keep, None], [3.0, 4.0], [4.0, 3.0])
     q = p[keep] * size[:, None, :]
     q = (q - q[:, :1]).reshape(len(keep), -1)  # relative to the wrist, scaled to [-1, 1], as in the app

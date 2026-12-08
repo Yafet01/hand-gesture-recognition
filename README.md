@@ -16,13 +16,13 @@ The web version can be customised the same way as the Python app, without instal
 6. **Use both hands:** pick a sign for each hand under the table and give the pair its own phrase.
 7. **Keep it:** everything is saved in the browser. **Export** writes a file you can **Import** elsewhere, and **Reset** restores the original signs.
 
-The web version also reads thumbs up, thumbs down, victory and "I love you" with MediaPipe's Gesture Recognizer, and runs hand tracking in a Web Worker. These and two-hand signs are web only; the Python app reads the four signs and Rest.
+The web version also uses MediaPipe's Gesture Recognizer (which adds "I love you" and backs up thumbs up, thumbs down and victory), and runs hand tracking in a Web Worker. "I love you" and two-hand signs are web only.
 
 ## How it works
 
 1. **Find the hand.** [MediaPipe Hands](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds up to two hands in each frame and returns 21 landmarks per hand.
 2. **Describe its shape.** The landmarks are made relative to the wrist and scaled to [-1, 1]. The result is the same wherever the hand is on screen and however far it is from the camera.
-3. **Classify the sign.** A small neural network (TensorFlow Lite, about 2,600 parameters) labels the shape Open, Close, Point, OK or Rest (a hand not signing), with a confidence score.
+3. **Classify the sign.** A small neural network (TensorFlow Lite, about 2,700 parameters) labels the shape Open, Close, Point, OK, Thumbs up, Thumbs down, Victory or Rest (a hand not signing), with a confidence score.
 4. **Track motion.** While pointing, the fingertip's last 16 positions go to a second classifier for stop, clockwise, counter-clockwise or move.
 5. **Type only on purpose.** Per-frame predictions flicker, so a sign only types its phrase once it has won 12 of the last 15 frames with at least 80% confidence. It then has to be released before it can type again, so holding a sign doesn't repeat it.
 
@@ -30,17 +30,19 @@ Phrases are set in [phrases.json](phrases.json). A pointing motion can have its 
 
 ## Accuracy
 
-The model learns from this project's own recordings and from 45,000 hands of other people in [HaGRID](https://github.com/hukenovs/hagrid). Scores are per camera frame, counting a sign only at the 80% confidence the app needs to type.
+The model learns from this project's own recordings and from 56,000 hands of other people in [HaGRID](https://github.com/hukenovs/hagrid). Scores are per camera frame, counting a sign only at the 80% confidence the app needs to type.
 
-**On people it never saw** (12,500 HaGRID hands):
+**On people it never saw** (HaGRID hands; the table covers the first four signs and resting hands):
 
 | | Before (own recordings only) | Now |
 |---|---|---|
 | Signs read right | 93.2% | **99.5%** |
-| Open hand read right | 74.6% | **99.6%** |
+| Open hand read right | 74.6% | **99.7%** |
 | Resting hands that would type something | 89.6% | **1.6%** |
 
-On held-out frames of the original recordings (1,203 samples) it reads 97.6% right, and 97.8% with the other hand. Those frames score a little lower than before, the price of working for more people.
+Thumbs up is read right 99.6% of the time, thumbs down 98.8% and victory 99.4%.
+
+On held-out frames of the original recordings (1,203 samples) it reads 97.3% right, with either hand. Those frames score a little lower than before, the price of working for more people.
 
 Limits: HaGRID's landmarks were placed automatically by MediaPipe on still photos, and the photo shape had to be estimated. Your camera and light will differ.
 

@@ -4,23 +4,29 @@
     "Close",
     "Point",
     "OK",
-    "Rest"
+    "Rest",
+    "Thumbs up",
+    "Thumbs down",
+    "Victory"
   ],
   "new_people": {
     "right": {
-      "Open": 0.9964,
-      "Close": 0.9928,
-      "Point": 0.9932,
-      "OK": 0.9968
+      "Open": 0.9972,
+      "Close": 0.994,
+      "Point": 0.9888,
+      "OK": 0.9996,
+      "Thumbs up": 0.9964,
+      "Thumbs down": 0.9884,
+      "Victory": 0.9936
     },
-    "right_overall": 0.9948,
-    "wrong_sign": 0.0017,
-    "resting_hands_that_type": 0.0164,
-    "samples": 12500
+    "right_overall": 0.994,
+    "wrong_sign": 0.002285714285714286,
+    "resting_hands_that_type": 0.0156,
+    "samples": 20000
   },
   "own_recordings": {
-    "right_overall": 0.9758935993349959,
-    "other_hand": 0.9783873649210307,
+    "right_overall": 0.9733998337489609,
+    "other_hand": 0.9733998337489609,
     "samples": 1203
   }
 }

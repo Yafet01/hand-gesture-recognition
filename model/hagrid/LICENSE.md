@@ -12,4 +12,4 @@ The Apache License 2.0 in this repository does not apply to them. HaGRID is prov
 
 **Changes made:** only the hand landmarks were used; they were sampled, made relative to the wrist and scaled,
 rounded, and the gestures renamed (palm and stop to Open, fist to Close, one to Point, ok to OK,
-no_gesture to Rest). See `hagrid_sample.py`.
+like to Thumbs up, dislike to Thumbs down, peace to Victory, no_gesture to Rest). See `hagrid_sample.py`.
