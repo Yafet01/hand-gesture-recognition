@@ -33,8 +33,13 @@ $("startBtn").addEventListener("click", start);
 $("backBtn").addEventListener("click", () => { composer.backspace(); render(); });
 $("clearBtn").addEventListener("click", () => { composer.clear(); render(); });
 $("copyBtn").addEventListener("click", async () => {
-  await navigator.clipboard.writeText(composer.message);
-  $("copyBtn").textContent = "Copied";
+  if (!composer.message) return;
+  try {
+    await navigator.clipboard.writeText(composer.message);
+    $("copyBtn").textContent = "Copied";
+  } catch {
+    $("copyBtn").textContent = "Copy blocked: select the message and copy it";
+  }
   setTimeout(() => ($("copyBtn").textContent = "Copy"), 1500);
 });
 addEventListener("keydown", (e) => {
@@ -142,9 +147,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+let shown = null;
 function render() {
   const msg = composer.message, leading = composer.leading();
-  $("message").innerHTML = msg ? escape(msg) : '<span class="placeholder">Hold a sign to type</span>';
+  if (msg !== shown) {
+    shown = msg;
+    $("message").innerHTML = msg ? escape(msg) : '<span class="placeholder">Hold a sign to type</span>';
+  }
   $("holdBar").style.width = `${composer.progress() * 100}%`;
   const phrase = leading && phrases[leading];
   $("next").textContent = !handSeen && landmarker ? "Show your hand to the camera"
@@ -238,7 +247,7 @@ function renderTable() {
   $("signRows").innerHTML = allLabels().map((label) => {
     const n = saved.samples?.[label]?.length ?? 0;
     const r = saved.recall?.[label];
-    const read = signModel.labels.includes(label) ? (r == null ? "" : `${Math.round(r * 100)}%`) : '<span class="muted">Train to use</span>';
+    const read = signModel.labels.includes(label) ? (r == null ? '<span class="muted" title="Shown after you train in this browser">–</span>' : `${Math.round(r * 100)}%`) : '<span class="muted">Train to use</span>';
     return `<tr data-label="${escape(label)}">
       <td>${escape(label)}${builtIn(label) ? "" : ' <span class="muted">yours</span>'}</td>
       <td><input aria-label="What ${escape(label)} types" value="${escape(phrases[label] ?? "")}" placeholder="Types nothing" maxlength="60"></td>
@@ -263,7 +272,8 @@ $("signRows").addEventListener("click", (e) => {
   if (!act) return;
   const label = e.target.closest("tr").dataset.label;
   if (act === "more") return record(label);
-  delete saved.samples[label];
+  if (!confirm(`Delete ${label} and its recorded samples? This cannot be undone.`)) return;
+  if (saved.samples) delete saved.samples[label];
   delete phrases[label];
   saved.phrases = { ...phrases };
   save();
@@ -356,7 +366,7 @@ $("exportBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify({ ...saved, phrases }, null, 1)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "gesture-signs.json" });
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel the download in some browsers
 });
 
 $("importFile").addEventListener("change", async (e) => {
