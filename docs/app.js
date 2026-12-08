@@ -339,9 +339,9 @@ function save() {
   }
 }
 
-// a model trained before the network changed knows one hand only, so use the new one (samples are kept)
+// a model trained on older data reads strangers worse and does not know a resting hand: use the new one (samples are kept)
 function dropOutdated(data) {
-  if (!data.model || data.model.layers[0].w.length === models.sign.layers[0].w.length) return false;
+  if (!data.model || data.model.version === models.sign.version) return false;
   delete data.model;
   delete data.recall;
   return true;
@@ -361,7 +361,10 @@ function savePhrases() {
 
 function builtIn(label) { return models.sign.labels.includes(label); }
 function usable(label) { return signModel.labels.includes(label) || READY.includes(label); } // can be recognised now
-function allLabels() { return [...new Set([...models.sign.labels, ...READY, REST, ...signModel.labels, ...Object.keys(saved.samples ?? {})])]; }
+function allLabels() { // Rest sits after the signs that type
+  const names = new Set([...models.sign.labels.filter((l) => l !== REST), ...READY, REST, ...signModel.labels, ...Object.keys(saved.samples ?? {})]);
+  return [...names];
+}
 
 function renderSigns() {
   $("signs").innerHTML = Object.entries(phrases)
@@ -391,9 +394,9 @@ function renderTable() {
       : READY.includes(label) ? muted("Built in") : muted("Train to use");
     const mine = !builtIn(label) && !READY.includes(label) && label !== REST;
     return row(label, `${escape(label)}${mine ? ` ${muted("yours")}` : ""}`,
-      label === REST ? muted("Never types. Record your relaxed hand, then Train.") : input(label),
+      label === REST ? muted("Never types. If your relaxed hand still types, record it here, then Train.") : input(label),
       n || muted("0"), read,
-      `<button class="btn small" data-act="more" type="button">${n ? "Record more" : "Record"}</button>${mine || (!builtIn(label) && n) ? remove : ""}`);
+      `<button class="btn small" data-act="more" type="button">${n ? "Record more" : "Record"}</button>${mine || (n && (READY.includes(label) || label === REST)) ? remove : ""}`);
   });
   const pairs = Object.keys(phrases).filter((k) => k.includes("+"))
     .map((k) => row(k, `${escape(k.replace("+", " + "))} ${muted("both hands")}`, input(k), "", "", remove));
@@ -501,7 +504,7 @@ $("trainBtn").addEventListener("click", async () => {
     const fit = await train(X, y, labels.length, {
       onEpoch: (e, n) => { text.textContent = `Training on ${X.length.toLocaleString()} samples… ${Math.round((e / n) * 100)}%`; return new Promise((r) => setTimeout(r)); },
     });
-    signModel = { labels, layers: fit.layers };
+    signModel = { labels, layers: fit.layers, version: models.sign.version };
     saved.model = signModel;
     saved.recall = Object.fromEntries(labels.map((l, i) => [l, fit.recall[i]]));
     save();

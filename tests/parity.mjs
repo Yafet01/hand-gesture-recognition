@@ -40,9 +40,10 @@ assert.deepEqual([both.label, both.confidence], ["OK+Open", 0.85]); // either ha
 assert.equal(pickSign([hand("Open"), hand("OK")], {}).label, "Open"); // no phrase for the pair: the left hand
 assert.equal(pickSign([hand("Rest"), hand("OK")], {}).label, "OK"); // a resting hand never takes over
 assert.equal(pickSign([], {}), null);
-const original = ["Open", "Close", "Point", "OK"], thumb = { categoryName: "Thumb_Up", score: 0.7 };
+const original = models.sign.labels, thumb = { categoryName: "Thumb_Up", score: 0.7 };
 assert.equal(handSign(hand("Close"), thumb, original).label, "Thumbs up");
-assert.equal(handSign(hand("Rest"), thumb, original).label, "Rest"); // what you taught wins
+assert.equal(handSign(hand("Pinch"), thumb, original).label, "Pinch"); // what you taught wins
+assert.equal(handSign(hand("Rest"), thumb, original).label, "Thumbs up"); // a gesture the sign model never learned
 assert.equal(handSign(hand("Close"), { categoryName: "Closed_Fist", score: 0.9 }, original).label, "Close");
 console.log("two hands, rest and ready-made gestures: ok");
 const { rankVoices } = await import("../docs/gesture.js");
@@ -63,5 +64,17 @@ for (const [name, m] of [["trained in page", model], ["shipped", models.sign]]) 
   const hit = rows.filter((r) => { const p = classify(m, turn(r.slice(1), 0, -1)); return p.index === r[0] && p.confidence >= 0.8; }).length / rows.length;
   assert.ok(hit > 0.95, `${name}: other hand types ${hit}`);
   console.log(`${name}: other hand types ${(hit * 100).toFixed(1)}%`);
+}
+// people neither model learned from (HaGRID): signs are read, and resting hands type nothing
+const strangers = readFileSync(new URL("./new_people.csv", import.meta.url), "utf8").trim().split("\n").map((l) => l.split(",").map(Number));
+const rest = models.sign.labels.indexOf("Rest");
+for (const [name, m] of [["trained in page", model], ["shipped", models.sign]]) {
+  const said = strangers.map((r) => { const p = classify(m, r.slice(1)); return [r[0], p.confidence >= 0.8 ? p.index : -1]; });
+  const signs = said.filter(([y]) => y !== rest), resting = said.filter(([y]) => y === rest);
+  const right = signs.filter(([y, p]) => y === p).length / signs.length;
+  const typing = resting.filter(([, p]) => p !== -1 && p !== rest).length / resting.length;
+  assert.ok(right > 0.97, `${name}: new people read right ${right}`);
+  assert.ok(typing < 0.05, `${name}: resting hands that type ${typing}`);
+  console.log(`${name}: new people ${(right * 100).toFixed(1)}% right, resting hands typing ${(typing * 100).toFixed(1)}%`);
 }
 console.log(`training: ${(fit.accuracy * 100).toFixed(1)}% held out, recall ${fit.recall.map((r) => (r * 100).toFixed(0)).join("/")}, ${Date.now() - t0} ms`);

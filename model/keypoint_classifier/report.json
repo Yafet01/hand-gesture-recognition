@@ -1,67 +1,26 @@
 {
-  "Open": {
-    "precision": 0.9947643979057592,
-    "recall": 0.9973753280839895,
-    "f1-score": 0.9960681520314548,
-    "support": 381.0
-  },
-  "Close": {
-    "precision": 0.9900249376558603,
-    "recall": 0.9949874686716792,
-    "f1-score": 0.9925,
-    "support": 399.0
-  },
-  "Point": {
-    "precision": 1.0,
-    "recall": 0.9882005899705014,
-    "f1-score": 0.9940652818991098,
-    "support": 339.0
-  },
-  "OK": {
-    "precision": 0.9882352941176471,
-    "recall": 1.0,
-    "f1-score": 0.9940828402366864,
-    "support": 84.0
-  },
-  "accuracy": 0.9941812136325852,
-  "macro avg": {
-    "precision": 0.9932561574198167,
-    "recall": 0.9951408466815426,
-    "f1-score": 0.9941790685418128,
-    "support": 1203.0
-  },
-  "weighted avg": {
-    "precision": 0.9942119288717082,
-    "recall": 0.9941812136325852,
-    "f1-score": 0.9941816750354648,
-    "support": 1203.0
-  },
-  "confusion_matrix": [
-    [
-      380,
-      0,
-      0,
-      1
-    ],
-    [
-      2,
-      397,
-      0,
-      0
-    ],
-    [
-      0,
-      4,
-      335,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      84
-    ]
+  "labels": [
+    "Open",
+    "Close",
+    "Point",
+    "OK",
+    "Rest"
   ],
-  "test_samples": 1203,
-  "other_hand_accuracy": 0.9941812136325852
+  "new_people": {
+    "right": {
+      "Open": 0.9964,
+      "Close": 0.9928,
+      "Point": 0.9932,
+      "OK": 0.9968
+    },
+    "right_overall": 0.9948,
+    "wrong_sign": 0.0017,
+    "resting_hands_that_type": 0.0164,
+    "samples": 12500
+  },
+  "own_recordings": {
+    "right_overall": 0.9758935993349959,
+    "other_hand": 0.9783873649210307,
+    "samples": 1203
+  }
 }

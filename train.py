@@ -1,23 +1,26 @@
-"""Retrain the hand-sign classifier from model/keypoint_classifier/keypoint.csv.
+"""Retrain the hand-sign classifier.
 
-python train.py
+    python train.py
 
-Holds out a stratified quarter of the samples, trains a small dense network,
-prints per-gesture precision and recall, and writes the TensorFlow Lite model
-the app loads plus model/keypoint_classifier/report.json.
+Learns from model/keypoint_classifier/keypoint.csv (the project's own recordings) and
+model/hagrid/train.csv.gz (many other people, see hagrid_sample.py). Prints the score on held-out
+recordings and on people it never saw, and writes the TensorFlow Lite model the app loads plus
+model/keypoint_classifier/report.json.
 """
 import json
 from pathlib import Path
 
 import numpy as np
 import tensorflow as tf
-from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
 
 from gesture_text.classifiers import MODEL_DIR
 
 SEED = 42
 D = MODEL_DIR / "keypoint_classifier"
+HAGRID = MODEL_DIR / "hagrid"
+OWN_WEIGHT = 6  # copies of each own recording, so many strangers' hands do not drown them out
+SURE = 0.8      # the app only types at this confidence
 
 
 def mirror(X):
@@ -42,38 +45,56 @@ def augment(X, y, rng, degrees=25):
     return A[order], b[order]
 
 
-def main():
-    data = np.loadtxt(D / "keypoint.csv", delimiter=",", dtype="float32")
-    X, y = data[:, 1:], data[:, 0].astype(int)
-    labels = [line.strip().lstrip("﻿") for line in (D / "keypoint_classifier_label.csv").read_text(encoding="utf-8-sig").splitlines() if line.strip()]
-    n_classes = int(y.max()) + 1
-    assert n_classes <= len(labels), f"keypoint.csv has class {y.max()} but only {len(labels)} labels"
-    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=SEED, stratify=y)
+def load(path):
+    data = np.loadtxt(path, delimiter=",", dtype="float32")
+    return data[:, 1:], data[:, 0].astype(int)
 
+
+def main():
+    labels = [line.strip().lstrip("\ufeff") for line in (D / "keypoint_classifier_label.csv").read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    n_classes = len(labels)
+    X, y = load(D / "keypoint.csv")
+    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=SEED, stratify=y)
+    X_hands, y_hands = load(HAGRID / "train.csv.gz")
+    X_new, y_new = load(HAGRID / "test.csv.gz")
+    assert max(y.max(), y_hands.max()) < n_classes, "a class in the data has no label"
+
+    X_tr = np.concatenate([X_tr] * OWN_WEIGHT + [X_hands])
+    y_tr = np.concatenate([y_tr] * OWN_WEIGHT + [y_hands])
     X_tr, y_tr = augment(X_tr, y_tr, np.random.default_rng(SEED))  # training samples only
     tf.keras.utils.set_random_seed(SEED)
     model = tf.keras.Sequential([
         tf.keras.layers.Input((X.shape[1],)),
         tf.keras.layers.Dense(40, activation="relu"),
-        tf.keras.layers.Dropout(0.1),
         tf.keras.layers.Dense(20, activation="relu"),
         tf.keras.layers.Dense(n_classes, activation="softmax"),
     ])
-    model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
-    # class weights so a gesture with fewer samples (OK has ~350) is not drowned out
-    counts = np.bincount(y_tr, minlength=n_classes)
-    weights = {i: len(y_tr) / (n_classes * c) for i, c in enumerate(counts) if c}
-    model.fit(X_tr, y_tr, validation_split=0.15, epochs=500, batch_size=128, verbose=0, class_weight=weights,
-              callbacks=[tf.keras.callbacks.EarlyStopping(patience=25, restore_best_weights=True)])
+    model.compile(optimizer=tf.keras.optimizers.Adam(0.002), loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    model.fit(X_tr, y_tr, validation_split=0.1, epochs=80, batch_size=512, verbose=0,
+              callbacks=[tf.keras.callbacks.EarlyStopping(patience=8, restore_best_weights=True)])
 
-    pred = model.predict(X_te, verbose=0).argmax(axis=1)
-    names = labels[:n_classes]
-    print(classification_report(y_te, pred, target_names=names, digits=3))
-    report = classification_report(y_te, pred, target_names=names, output_dict=True)
-    report["confusion_matrix"] = confusion_matrix(y_te, pred).tolist()
-    report["test_samples"] = int(len(y_te))
-    report["other_hand_accuracy"] = float((model.predict(mirror(X_te), verbose=0).argmax(axis=1) == y_te).mean())
-    print(f"other hand (mirrored test samples): {report['other_hand_accuracy']:.3f}")
+    def typed(A):
+        """What each frame would type: the class, or -1 when not sure enough."""
+        p = model.predict(A, batch_size=4096, verbose=0)
+        return np.where(p.max(axis=1) >= SURE, p.argmax(axis=1), -1)
+
+    rest = labels.index("Rest")
+    signs = y_new != rest
+    new = typed(X_new)
+    own = typed(X_te)
+    report = {
+        "labels": labels,
+        "new_people": {
+            "right": {name: float((new == k)[y_new == k].mean()) for k, name in enumerate(labels) if k != rest},
+            "right_overall": float((new == y_new)[signs].mean()),
+            "wrong_sign": float(((new != y_new) & (new != -1) & (new != rest))[signs].mean()),
+            "resting_hands_that_type": float(((new != -1) & (new != rest))[~signs].mean()),
+            "samples": int(len(y_new)),
+        },
+        "own_recordings": {"right_overall": float((own == y_te).mean()), "other_hand": float((typed(mirror(X_te)) == y_te).mean()),
+                           "samples": int(len(y_te))},
+    }
+    print(json.dumps(report, indent=2))
     (D / "report.json").write_text(json.dumps(report, indent=2))
 
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
