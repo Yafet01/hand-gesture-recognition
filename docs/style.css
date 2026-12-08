@@ -87,34 +87,7 @@ kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(
 .foot { max-width: 1440px; margin: 0 auto; padding: 32px; color: var(--text-3); font-size: 13px; }
 
 @media (max-width: 900px) {
-  .top, .layout, .guide, .custom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 24px; }
-.custom { grid-template-columns: minmax(0, 1fr); }
-.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); }
-.steps b { color: var(--text); font-weight: 500; }
-.custom-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-.custom-head h2 { margin: 0; }
-.custom-head .actions { margin: 0; }
-.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.table th { text-align: left; font-weight: 500; font-size: 13px; color: var(--text-3); padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.table .num { text-align: right; }
-.table td:last-child { text-align: right; white-space: nowrap; }
-.table input, .new-sign input { width: 100%; height: 36px; padding: 0 12px; border: 1px solid rgba(24, 24, 22, 0.16); border-radius: 8px; font: inherit; font-size: 14px; background: var(--surface); color: var(--text); }
-.table .muted { color: var(--text-3); }
-.btn.small { height: 32px; font-size: 13px; }
-.btn.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.accent:hover { background: #276834; }
-.btn:disabled { opacity: 0.5; cursor: default; }
-.new-sign { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; margin-top: 20px; }
-.new-sign .btn { justify-self: start; }
-.new-sign label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
-.recorder { margin-top: 16px; padding: 16px; border-radius: 8px; background: var(--sunk); display: grid; gap: 8px; }
-.recorder .hold { margin: 0; background: var(--surface); }
-.recorder .btn { justify-self: start; }
-.train-row { display: flex; align-items: center; gap: 16px; margin-top: 20px; flex-wrap: wrap; }
-.train-row .hint { margin: 0; }
-
-.foot { padding-left: 16px; padding-right: 16px; }
+  .top, .layout, .foot { padding-left: 16px; padding-right: 16px; }
   .layout, .guide { grid-template-columns: minmax(0, 1fr); }
   .new-sign { grid-template-columns: minmax(0, 1fr); }
   .stage { aspect-ratio: 4 / 3; }
