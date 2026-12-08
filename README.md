@@ -18,7 +18,7 @@ The web version can be customised the same way as the Python app, without instal
 
 1. **Find the hand.** [MediaPipe Hands](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds up to two hands in each frame and returns 21 landmarks per hand.
 2. **Describe its shape.** The landmarks are made relative to the wrist and scaled to [-1, 1]. The result is the same wherever the hand is on screen and however far it is from the camera.
-3. **Classify the sign.** A small neural network (TensorFlow Lite, about 1,100 parameters) labels the shape Open, Close, Point or OK, with a confidence score.
+3. **Classify the sign.** A small neural network (TensorFlow Lite, about 2,600 parameters) labels the shape Open, Close, Point or OK, with a confidence score.
 4. **Track motion.** While pointing, the fingertip's last 16 positions go to a second classifier for stop, clockwise, counter-clockwise or move.
 5. **Type only on purpose.** Per-frame predictions flicker, so a sign only types its phrase once it has won 12 of the last 15 frames with at least 80% confidence. It then has to be released before it can type again, so holding a sign doesn't repeat it.
 
@@ -26,17 +26,19 @@ Phrases are set in [phrases.json](phrases.json). A pointing motion can have its 
 
 ## Accuracy
 
-Measured on the quarter of the hand-sign data the model never trained on (1,203 samples, the training notebook's split):
+Measured by `train.py` on a quarter of the hand-sign data the model never trained on (1,203 samples):
 
 | Sign | Precision | Recall | Samples |
 |---|---|---|---|
-| Open | 96.4% | 99.5% | 402 |
-| Close | 99.7% | 86.4% | 376 |
-| Point | 89.4% | 99.4% | 330 |
-| OK | 100% | 100% | 95 |
-| **Overall** | | **95.4%** | 1,203 |
+| Open | 99.5% | 99.7% | 381 |
+| Close | 99.0% | 99.5% | 399 |
+| Point | 100% | 98.8% | 339 |
+| OK | 98.8% | 100% | 84 |
+| **Overall** | | **99.4%** | 1,203 |
 
-The weak spot is Close: 38 of its 376 test samples are read as Point, since a fist with a slightly raised index finger looks like pointing. The typing rule helps here, because a sign has to win 12 of 15 frames before anything is typed, so a few wrong frames don't type the wrong phrase. More Close samples recorded with K, then 1, would be the next fix.
+The samples were all recorded with one hand held upright, so training also adds a mirrored copy (the other hand) and tilted copies (up to 25 degrees). The same test samples mirrored score 99.4% too.
+
+Read these as an upper bound: the data is video frames from the original recording, so test frames look much like training frames. Another person's hand, another camera or poor light will score lower.
 
 The finger-motion classifier is the original project's model and scores 96.2% on its own data. That data was also used to train it, so treat this figure as a sanity check, not a test.
 

@@ -21,44 +21,60 @@ p { margin: 0; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; max-width: 1440px; margin: 0 auto; padding: 32px 32px 24px; }
-.lede { color: var(--text-2); margin-top: 8px; max-width: 64ch; }
-.quiet { color: var(--text-2); text-underline-offset: 4px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px 24px; flex-wrap: wrap; max-width: 1440px; margin: 0 auto; padding: 16px 32px; }
+.brand { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
+.top h1 { font-size: 20px; }
+.lede { color: var(--text-2); }
+.links { display: flex; gap: 4px; }
+.links a { padding: 8px 12px; border-radius: 8px; color: var(--text-2); text-decoration: none; }
+.links a:hover { background: var(--sunk); color: var(--text); }
+html { scroll-behavior: smooth; }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; max-width: 1440px; margin: 0 auto; padding: 0 32px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; max-width: 1440px; margin: 0 auto; padding: 0 32px; scroll-margin-top: 16px; }
 
-.stage { position: relative; aspect-ratio: 16 / 9; background: var(--stage); border-radius: var(--radius); overflow: hidden; }
+.stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 96px); width: 100%; background: var(--stage); border-radius: var(--radius); overflow: hidden; }
 .stage video { display: none; }
 .stage canvas { width: 100%; height: 100%; display: block; object-fit: contain; } /* phones may give a portrait camera: letterbox it, never stretch */
 .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: #d8d8d4; }
 .start p { max-width: 44ch; }
 .start .error { color: #f2b8ad; }
-.status { position: absolute; left: 16px; top: 16px; padding: 4px 8px; border-radius: 6px; background: rgba(29, 28, 26, 0.8); color: #f2f2ef; font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.status { position: absolute; left: 16px; top: 16px; padding: 4px 12px; border-radius: 8px; background: rgba(29, 28, 26, 0.85); color: #f2f2ef; font-variant-numeric: tabular-nums; }
+.btn.camera-off { position: absolute; right: 16px; top: 16px; background: rgba(29, 28, 26, 0.75); border-color: rgba(242, 242, 239, 0.3); color: #f2f2ef; }
+.btn.camera-off:hover { background: var(--stage); }
+.live { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); }
+.live-icon { width: 40px; height: 40px; flex: none; }
+.live-text { flex: 1; min-width: 0; }
+.live .hold { margin-top: 8px; }
 
 .side { display: grid; gap: 16px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
-.message { font-size: 24px; line-height: 1.3; min-height: 64px; overflow-wrap: anywhere; }
+.message { font-size: 28px; line-height: 1.3; min-height: 72px; overflow-wrap: anywhere; }
 .placeholder { color: var(--text-3); font-size: 16px; }
-.hold { height: 4px; background: var(--sunk); border-radius: 2px; margin-top: 12px; overflow: hidden; }
-.hold span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width 80ms linear; }
-.next { color: var(--text-3); font-size: 13px; margin-top: 8px; min-height: 20px; }
+.hold { height: 6px; background: var(--sunk); border-radius: 3px; overflow: hidden; }
+.hold span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width 80ms linear; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; }
+.tools .btn { justify-content: center; }
 
 .btn { height: 36px; padding: 0 12px; border: 1px solid rgba(24, 24, 22, 0.16); border-radius: 8px; background: var(--surface); font: inherit; font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background-color 120ms ease-out; }
 .btn:hover { background: var(--sunk); }
 .btn:active { transform: scale(0.98); }
 .btn.primary { height: 44px; padding: 0 20px; background: #f2f2ef; border-color: #f2f2ef; color: var(--stage); }
 .btn.primary:hover { background: #ffffff; }
-kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text-3); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
 
-.signs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.signs li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 4px 12px; border-radius: 8px; }
+.signs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.signs li { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 8px; text-align: center; }
+.signs li.active { border-color: var(--accent); background: var(--sunk); }
+.signs .hand { width: 56px; height: 56px; }
+.signs .phrase { font-weight: 500; overflow-wrap: anywhere; }
+.signs .name { color: var(--text-3); font-size: 13px; }
 .sign-name { display: flex; align-items: center; gap: 12px; }
+.hint { color: var(--text-3); font-size: 13px; margin-top: 12px; }
 
 /* sign drawings (hands.js): each loops from an open hand into its sign */
 .hand { flex: none; overflow: visible; }
 .hand .f, .hand .palm { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5; }
-.signs li.active .hand .f, .signs li.active .hand .palm { stroke: var(--accent); }
+.signs li.active .hand .f, .signs li.active .hand .palm, .live .hand .f, .live .hand .palm { stroke: var(--accent); }
 .hand .f { transform-box: fill-box; transform-origin: 50% 100%; animation: 3.2s ease-in-out infinite; }
 .hand .h { transform-box: view-box; transform-origin: 23px 44px; }
 .hand-open .h { animation: wave 1.6s ease-in-out infinite alternate; }
@@ -71,7 +87,7 @@ kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(
 .hand-custom .f, .hand-custom .palm { stroke: var(--text-3); }
 .hand .tip { fill: var(--accent); }
 .hand .loop { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.5; opacity: 0; animation: loop 3.2s ease-in-out infinite; }
-.signs li.active .hand .loop { stroke: var(--accent); }
+.signs li.active .hand .loop, .live .hand .loop { stroke: var(--accent); }
 @keyframes loop { 0%, 30% { opacity: 0; } 42%, 78% { opacity: 1; } 90%, 100% { opacity: 0; } }
 .hand .orbit { transform-box: view-box; transform-origin: 14px 8px; animation: spin 1.6s linear infinite; }
 .hand .orbit-counter-clockwise { animation-direction: reverse; }
@@ -96,9 +112,10 @@ kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(
 .signs .phrase { color: var(--text-2); }
 .hint { color: var(--text-3); font-size: 13px; margin-top: 12px; }
 
-.guide, .custom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 24px; }
-.custom { grid-template-columns: minmax(0, 1fr); }
-.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); }
+.single { grid-template-columns: minmax(0, 1fr); margin-top: 24px; }
+.help { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 16px; }
+summary { font-weight: 500; cursor: pointer; }
+.steps { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); }
 .steps b { color: var(--text); font-weight: 500; }
 .custom-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
 .custom-head h2 { margin: 0; }
@@ -127,9 +144,11 @@ kbd { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(
 
 @media (max-width: 900px) {
   .top, .layout, .foot { padding-left: 16px; padding-right: 16px; }
-  .layout, .guide { grid-template-columns: minmax(0, 1fr); }
+  .layout, .help { grid-template-columns: minmax(0, 1fr); }
   .new-sign { grid-template-columns: minmax(0, 1fr); }
-  .stage { aspect-ratio: 4 / 3; }
+  .stage { aspect-ratio: 3 / 4; max-height: 70vh; }
+  .live { left: 8px; right: 8px; bottom: 8px; padding: 8px 12px; gap: 12px; font-size: 14px; }
+  .btn.camera-off, .status { top: 8px; }
 }
 @media (max-width: 640px) {
   /* the sign table becomes one card per sign: name, its phrase, then counts and buttons */

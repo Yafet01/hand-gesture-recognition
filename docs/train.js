@@ -1,4 +1,4 @@
-// Trains the hand-sign network in the browser: the same shape as train.py (42 -> 20 -> 10 -> signs),
+// Trains the hand-sign network in the browser: the same shape as train.py (42 -> 40 -> 20 -> signs),
 // ReLU, softmax, class weights, Adam. No browser APIs, so tests/parity.mjs runs it in Node.
 import { mlp } from "./gesture.js";
 
@@ -34,11 +34,24 @@ function shuffle(a, rand) {
   return a;
 }
 
+/** The same shape tilted by `angle` radians, rescaled to [-1, 1] (train.py: augment). `flip` makes it the other hand. */
+export function turn(x, angle, flip = 1) {
+  const cos = Math.cos(angle), sin = Math.sin(angle), out = new Array(x.length);
+  let max = 1e-9;
+  for (let i = 0; i < x.length; i += 2) {
+    const px = x[i] * flip, py = x[i + 1];
+    out[i] = px * cos - py * sin;
+    out[i + 1] = px * sin + py * cos;
+    max = Math.max(max, Math.abs(out[i]), Math.abs(out[i + 1]));
+  }
+  return out.map((v) => v / max);
+}
+
 /**
  * Train on samples X (arrays of 42 numbers) with class indices y.
  * Returns { layers, recall, accuracy }: layers in the models.json format, recall per class on the held-out quarter.
  */
-export async function train(X, y, nClasses, { hidden = [20, 10], epochs = 40, batch = 64, lr = 0.003, seed = 42, onEpoch } = {}) {
+export async function train(X, y, nClasses, { hidden = [40, 20], epochs = 15, batch = 64, lr = 0.003, seed = 42, onEpoch } = {}) {
   const rand = random(seed);
   const sizes = [X[0].length, ...hidden, nClasses];
   const L = sizes.length - 1;
@@ -52,10 +65,18 @@ export async function train(X, y, nClasses, { hidden = [20, 10], epochs = 40, ba
     for (const arr of [gB, mB, vB]) arr[l] = new Float32Array(n);
   }
 
-  const [trainIdx, testIdx] = split(y, 0.25, rand);
+  const [kept, testIdx] = split(y, 0.25, rand);
+  // learn from both hands and a few tilts, so a sign recorded with one hand works with either
+  const tilt = () => (rand() - 0.5) * (Math.PI / 3.6); // up to 25 degrees
+  const Xa = [], ya = [];
+  for (const i of kept) {
+    Xa.push(X[i], turn(X[i], 0, -1), turn(X[i], tilt()), turn(X[i], tilt(), -1));
+    ya.push(y[i], y[i], y[i], y[i]);
+  }
+  const trainIdx = ya.map((_, i) => i);
   // class weights, so a sign with few samples is not drowned out by the four built-in ones
   const counts = new Array(nClasses).fill(0);
-  trainIdx.forEach((i) => counts[y[i]]++);
+  trainIdx.forEach((i) => counts[ya[i]]++);
   const weight = counts.map((c) => (c ? trainIdx.length / (nClasses * c) : 0));
 
   const acts = sizes.map((n) => new Float32Array(n));
@@ -69,7 +90,7 @@ export async function train(X, y, nClasses, { hidden = [20, 10], epochs = 40, ba
       const chunk = trainIdx.slice(start, start + batch);
       for (let l = 0; l < L; l++) { gW[l].fill(0); gB[l].fill(0); }
       for (const i of chunk) {
-        acts[0].set(X[i]);
+        acts[0].set(Xa[i]);
         for (let l = 0; l < L; l++) {
           const [n, m, a, out] = [sizes[l + 1], sizes[l], acts[l], acts[l + 1]];
           for (let o = 0; o < n; o++) {
@@ -81,7 +102,7 @@ export async function train(X, y, nClasses, { hidden = [20, 10], epochs = 40, ba
         const z = acts[L], top = Math.max(...z);
         let sum = 0;
         for (let o = 0; o < nClasses; o++) sum += (z[o] = Math.exp(z[o] - top));
-        for (let o = 0; o < nClasses; o++) deltas[L][o] = (z[o] / sum - (o === y[i] ? 1 : 0)) * weight[y[i]];
+        for (let o = 0; o < nClasses; o++) deltas[L][o] = (z[o] / sum - (o === ya[i] ? 1 : 0)) * weight[ya[i]];
         for (let l = L - 1; l >= 0; l--) {
           const [n, m, a, d] = [sizes[l + 1], sizes[l], acts[l], deltas[l + 1]];
           for (let o = 0; o < n; o++) {

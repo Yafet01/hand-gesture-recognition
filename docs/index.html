@@ -9,11 +9,15 @@
 </head>
 <body>
 <header class="top">
-  <div>
+  <div class="brand">
     <h1>Gesture to text</h1>
-    <p class="lede">Show a hand sign to your camera and hold it. After about half a second, its phrase is typed into the message.</p>
+    <p class="lede">Hold a hand sign up to your camera and it types the phrase.</p>
   </div>
-  <a class="quiet" href="https://github.com/Yafet01/hand-gesture-recognition">Source on GitHub</a>
+  <nav class="links" aria-label="Page">
+    <a href="#custom">Your signs</a>
+    <a href="#help">How it works</a>
+    <a href="https://github.com/Yafet01/hand-gesture-recognition">GitHub</a>
+  </nav>
 </header>
 
 <main class="layout">
@@ -26,53 +30,37 @@
       <p class="error" id="error" role="alert" hidden></p>
     </div>
     <div class="status" id="status" hidden></div>
+    <button class="btn camera-off" id="stopCameraBtn" type="button" hidden>Turn camera off</button>
+    <div class="live" id="live" hidden>
+      <span class="live-icon" id="liveIcon"></span>
+      <div class="live-text">
+        <p id="next">Show your hand to the camera</p>
+        <div class="hold" aria-hidden="true"><span id="holdBar"></span></div>
+      </div>
+    </div>
   </section>
 
   <aside class="side">
     <section class="panel">
       <h2>Message</h2>
       <p class="message" id="message" aria-live="polite"><span class="placeholder">Hold a sign to type</span></p>
-      <div class="hold" aria-hidden="true"><span id="holdBar"></span></div>
-      <p class="next" id="next">&nbsp;</p>
-      <div class="actions">
-        <button class="btn" id="backBtn" type="button">Delete last <kbd>Backspace</kbd></button>
-        <button class="btn" id="clearBtn" type="button">Clear <kbd>C</kbd></button>
+      <div class="actions tools">
+        <button class="btn" id="speakBtn" type="button">Speak</button>
         <button class="btn" id="copyBtn" type="button">Copy</button>
+        <button class="btn" id="backBtn" type="button" title="Backspace">Delete last</button>
+        <button class="btn" id="clearBtn" type="button" title="C">Clear</button>
       </div>
     </section>
 
     <section class="panel">
       <h2>Signs</h2>
       <ul class="signs" id="signs"></ul>
-      <p class="hint">A sign types once. To type it again, drop your hand or change sign first. Change what each one types below.</p>
+      <p class="hint">A sign types once. Drop your hand or change sign to type it again.</p>
     </section>
   </aside>
 </main>
 
-<section class="layout guide" aria-labelledby="howTitle">
-  <div class="panel">
-    <h2 id="howTitle">How to use it</h2>
-    <ol class="steps">
-      <li>Press <b>Turn on camera</b> and allow the camera when the browser asks.</li>
-      <li>Sit in good light with one hand up, about an arm's length from the camera. The skeleton appears on your hand when it is found.</li>
-      <li>Make one of the signs in the list and hold it still. The green bar under the message fills, and when it is full the sign's phrase is typed.</li>
-      <li>To type the same sign again, drop your hand or switch to another sign, then make it again.</li>
-      <li>Fix mistakes with <b>Delete last</b> or the Backspace key, and press <b>Copy</b> to paste the message somewhere else.</li>
-    </ol>
-  </div>
-  <div class="panel">
-    <h2>Make it yours</h2>
-    <ol class="steps">
-      <li><b>Change a phrase.</b> Edit the text next to any sign in the table below. It saves as you type.</li>
-      <li><b>Teach a new sign.</b> Turn on the camera, type a name and what it should type, then press <b>Record</b>. Hold the sign up and slowly move it around: nearer, further, tilted, left and right, until the count reaches 150.</li>
-      <li><b>Train.</b> Press <b>Train</b>. It takes a few seconds and then shows how often each sign was read right on samples it did not learn from.</li>
-      <li><b>Fix a sign that is often misread.</b> Press <b>Record more</b> on its row, add samples, and train again.</li>
-      <li><b>Keep it.</b> Everything stays in this browser. <b>Export</b> saves a file you can <b>Import</b> on another computer. <b>Reset</b> goes back to the original four signs.</li>
-    </ol>
-  </div>
-</section>
-
-<section class="layout custom" aria-labelledby="customTitle">
+<section class="layout single" id="custom" aria-labelledby="customTitle">
   <div class="panel wide">
     <div class="custom-head">
       <h2 id="customTitle">Your signs</h2>
@@ -105,6 +93,29 @@
       <p class="hint" id="trainText" role="status"></p>
     </div>
   </div>
+</section>
+
+<section class="layout help" id="help" aria-label="How it works">
+  <details class="panel" open>
+    <summary>How to use it</summary>
+    <ol class="steps">
+      <li>Press <b>Turn on camera</b> and allow it when the browser asks.</li>
+      <li>Show one hand, either one, in good light and about an arm's length away.</li>
+      <li>Hold a sign still until the green bar fills. Its phrase is typed.</li>
+      <li>Drop your hand or change sign before typing the same one again.</li>
+      <li><b>Speak</b> reads the message aloud. <b>Copy</b> lets you paste it elsewhere.</li>
+    </ol>
+  </details>
+  <details class="panel">
+    <summary>Teach it your own signs</summary>
+    <ol class="steps">
+      <li><b>Change a phrase</b> by editing it in Your signs. It saves as you type.</li>
+      <li><b>Add a sign:</b> type its name and phrase, press <b>Record</b>, and move your hand slowly until the count reaches 150.</li>
+      <li><b>Train.</b> It takes a few seconds, then shows how often each sign is read right.</li>
+      <li><b>Fix a misread sign</b> with <b>Record more</b>, then train again.</li>
+      <li>Everything stays in this browser. <b>Export</b> and <b>Import</b> move it to another computer.</li>
+    </ol>
+  </details>
 </section>
 
 <footer class="foot">

@@ -25,7 +25,7 @@ const phrases = { ...(saved.phrases ?? basePhrases) }; // the composer keeps thi
 let signModel = saved.model ?? models.sign;
 const composer = new Composer(phrases);
 const trail = [], motionVotes = [];
-let landmarker, running = false, recording = null, handSeen = false, fps = 0, last = performance.now(), frameNo = 0;
+let landmarker, running = false, recording = null, seen = null, frameNo = 0, videoTime = -1, loop = 0;
 
 renderSigns();
 renderTable();
@@ -43,8 +43,15 @@ $("copyBtn").addEventListener("click", async () => {
   }
   setTimeout(() => ($("copyBtn").textContent = "Copy"), 1500);
 });
+if ("speechSynthesis" in window) {
+  $("speakBtn").addEventListener("click", () => {
+    speechSynthesis.cancel();
+    if (composer.message) speechSynthesis.speak(new SpeechSynthesisUtterance(composer.message));
+  });
+} else $("speakBtn").hidden = true;
+$("stopCameraBtn").addEventListener("click", stopCamera);
 addEventListener("keydown", (e) => {
-  if (e.target.closest("input, textarea")) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea")) return; // Ctrl+C must copy, not clear
   if (e.key === "Backspace") { composer.backspace(); render(); e.preventDefault(); }
   if (e.key === "c" || e.key === "C") { composer.clear(); render(); }
 });
@@ -83,9 +90,10 @@ async function start() {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     $("start").hidden = true;
-    $("status").hidden = false;
+    $("live").hidden = $("stopCameraBtn").hidden = false;
     running = true;
-    requestAnimationFrame(frame);
+    videoTime = -1;
+    loop = requestAnimationFrame(frame);
   } catch (err) {
     btn.disabled = false;
     btn.textContent = "Try again";
@@ -99,7 +107,27 @@ async function start() {
   }
 }
 
+function stopCamera() {
+  stopRecording();
+  running = false;
+  cancelAnimationFrame(loop);
+  video.srcObject?.getTracks().forEach((t) => t.stop());
+  video.srcObject = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  trail.length = motionVotes.length = composer.votes.length = 0;
+  seen = null;
+  $("start").hidden = false;
+  $("startBtn").disabled = false;
+  $("startBtn").textContent = "Turn on camera";
+  $("startNote").textContent = "The camera is off. Your message is kept.";
+  $("live").hidden = $("stopCameraBtn").hidden = $("status").hidden = true;
+  render();
+}
+
 function frame(now) {
+  loop = requestAnimationFrame(frame);
+  if (video.currentTime === videoTime) return; // the screen refreshes faster than the camera: skip repeats
+  videoTime = video.currentTime;
   const w = canvas.width, h = canvas.height;
   const result = landmarker.detectForVideo(video, now);
 
@@ -109,6 +137,7 @@ function frame(now) {
   ctx.restore();
 
   let typed = null, conf = 0, pointing = false;
+  seen = null;
   frameNo++;
   result.landmarks.forEach((lm, i) => {
     const pts = toPixels(lm, w, h);
@@ -117,14 +146,14 @@ function frame(now) {
     if (i === 0 && recording && now > recording.from && frameNo % 2 === 0) recordSample(shape); // every other frame, for variety
     if (i === 0) { // the first hand drives typing and motion
       [typed, conf] = [sign.label, sign.confidence];
+      seen = sign;
       pointing = sign.label === POINT;
       trail.push(pointing ? pts[INDEX_TIP] : [0, 0]);
     }
     skeleton(pts);
     handLabel(pts, sign, i === 0 && composer.leading() === sign.label);
   });
-  handSeen = result.landmarks.length > 0;
-  if (!handSeen) trail.push([0, 0]);
+  if (!result.landmarks.length) trail.push([0, 0]);
   if (trail.length > TRAIL) trail.shift();
 
   if (trail.length === TRAIL) {
@@ -139,13 +168,9 @@ function frame(now) {
   if (!recording) composer.update(typed, conf); // no typing while recording samples
   drawTrail();
 
-  fps = 0.9 * fps + 0.1 * (1000 / Math.max(now - last, 1));
-  last = now;
-  $("status").textContent = !recording ? `${fps.toFixed(0)} fps`
-    : now < recording.from ? `Get ready: ${recording.label}`
-    : `Recording ${recording.label}: ${recording.count} of ${TARGET}`;
+  $("status").hidden = !recording;
+  if (recording) $("status").textContent = now < recording.from ? `Get ready: ${recording.label}` : `Recording ${recording.label}: ${recording.count} of ${TARGET}`;
   render();
-  requestAnimationFrame(frame);
 }
 
 let shown = null;
@@ -156,11 +181,26 @@ function render() {
     $("message").innerHTML = msg ? escape(msg) : '<span class="placeholder">Hold a sign to type</span>';
   }
   $("holdBar").style.width = `${composer.progress() * 100}%`;
+  if (running) coach(leading);
+  for (const li of $("signs").children) li.classList.toggle("active", li.dataset.sign === (leading ?? seen?.label));
+}
+
+/** The line under the video: what the camera sees and why it is or is not typing. */
+let iconFor = null;
+function coach(leading) {
+  const label = leading ?? seen?.label ?? null;
+  if (label !== iconFor) { // redraw only on change, so the animation is not restarted every frame
+    iconFor = label;
+    $("liveIcon").innerHTML = label ? handIcon(label) : "";
+  }
   const phrase = leading && phrases[leading];
-  $("next").textContent = !handSeen && landmarker ? "Show your hand to the camera"
-    : phrase !== undefined && phrase !== null && composer.progress() > 0 ? `Hold it: ${leading} types "${phrase.trim() || "space"}"`
-    : " ";
-  for (const li of $("signs").children) li.classList.toggle("active", li.dataset.sign === leading);
+  const text = recording ? `Recording ${recording.label}. Typing is paused.`
+    : !seen ? "Show your hand to the camera"
+    : !leading ? `Not sure yet: ${seen.label} ${Math.round(seen.confidence * 100)}%. Face your palm to the camera and hold still.`
+    : !phrase ? `${leading} types nothing`
+    : !composer.armed && composer.last === leading ? `Typed "${phrase.trim() || "space"}". Drop your hand to type it again.`
+    : `Hold it: ${leading} types "${phrase.trim() || "space"}"`;
+  if ($("next").textContent !== text) $("next").textContent = text;
 }
 
 function skeleton(pts) {
@@ -240,7 +280,7 @@ function allLabels() { return [...new Set([...models.sign.labels, ...signModel.l
 function renderSigns() {
   $("signs").innerHTML = Object.entries(phrases)
     .filter(([sign]) => signModel.labels.includes(sign.split(":")[0]))
-    .map(([sign, text]) => `<li data-sign="${escape(sign)}"><span class="sign-name">${handIcon(sign)}${escape(sign.replace(":", ", moving "))}</span><span class="phrase">${escape(text.trim() || "space")}</span></li>`)
+    .map(([sign, text]) => `<li data-sign="${escape(sign)}">${handIcon(sign)}<span class="phrase">${escape(text.trim() || "space")}</span><span class="name">${escape(sign.replace(":", ", moving "))}</span></li>`)
     .join("");
 }
 
@@ -250,7 +290,7 @@ function renderTable() {
     const r = saved.recall?.[label];
     const read = signModel.labels.includes(label) ? (r == null ? '<span class="muted" title="Shown after you train in this browser">–</span>' : `${Math.round(r * 100)}%`) : '<span class="muted">Train to use</span>';
     return `<tr data-label="${escape(label)}">
-      <td>${escape(label)}${builtIn(label) ? "" : ' <span class="muted">yours</span>'}</td>
+      <td><span class="sign-name">${handIcon(label)}${escape(label)}${builtIn(label) ? "" : ' <span class="muted">yours</span>'}</span></td>
       <td><input aria-label="What ${escape(label)} types" value="${escape(phrases[label] ?? "")}" placeholder="Types nothing" maxlength="60"></td>
       <td class="num">${n || '<span class="muted">0</span>'}</td>
       <td class="num">${read}</td>
