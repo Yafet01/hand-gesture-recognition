@@ -22,6 +22,7 @@ const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
 const [models, basePhrases] = await Promise.all(["models.json", "phrases.json"].map((f) => fetch(f).then((r) => r.json())));
 let saved = load();
 const phrases = { ...(saved.phrases ?? basePhrases) }; // the composer keeps this object, so edits change it in place
+const outdated = dropOutdated(saved);
 let signModel = saved.model ?? models.sign;
 const composer = new Composer(phrases);
 const trail = [], motionVotes = [];
@@ -274,6 +275,14 @@ function save() {
   }
 }
 
+// a model trained before the network changed knows one hand only, so use the new one (samples are kept)
+function dropOutdated(data) {
+  if (!data.model || data.model.layers[0].w.length === models.sign.layers[0].w.length) return false;
+  delete data.model;
+  delete data.recall;
+  return true;
+}
+
 function builtIn(label) { return models.sign.labels.includes(label); }
 function allLabels() { return [...new Set([...models.sign.labels, ...signModel.labels, ...Object.keys(saved.samples ?? {})])]; }
 
@@ -420,6 +429,7 @@ $("importFile").addEventListener("change", async (e) => {
     saved = data;
     Object.keys(phrases).forEach((k) => delete phrases[k]);
     Object.assign(phrases, data.phrases ?? basePhrases);
+    dropOutdated(data);
     signModel = data.model ?? models.sign;
     save();
     renderSigns();
@@ -462,3 +472,4 @@ $("resetBtn").addEventListener("click", () => {
   renderTable();
   $("trainText").textContent = "Back to the original signs.";
 });
+if (outdated) $("trainText").textContent = "The sign model was updated. If you added your own signs, press Train to bring them back.";
