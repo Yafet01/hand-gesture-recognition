@@ -35,6 +35,7 @@ renderSigns();
 renderTable();
 
 $("startBtn").addEventListener("click", start);
+$("sampleBtn").addEventListener("click", playSample);
 $("backBtn").addEventListener("click", () => { composer.backspace(); render(); });
 $("clearBtn").addEventListener("click", () => { composer.clear(); render(); });
 $("copyBtn").addEventListener("click", async () => {
@@ -150,8 +151,48 @@ async function start() {
   }
 }
 
+/** No camera: replay recorded hand shapes through the same sign model and typing rules, drawn as a moving skeleton. */
+let sampleTimer = 0;
+async function playSample() {
+  if (running) return;
+  const shapes = await fetch("sample.json").then((r) => r.json());
+  // each sign held about 1.6 s, then a short gap with no hand, as a person would drop their hand between signs
+  const script = ["Open", "Thumbs up", "OK", "Victory"].flatMap((s) => [...Array(48).fill(s), ...Array(18).fill(null)]);
+  canvas.width = 960;
+  canvas.height = 540;
+  $("start").hidden = $("error").hidden = true;
+  $("live").hidden = $("stopCameraBtn").hidden = false;
+  $("stopCameraBtn").textContent = "Stop sample";
+  running = true;
+  const session = ++camera;
+  const paint = (now) => { if (session !== camera) return; loop = requestAnimationFrame(paint); draw(now); };
+  loop = requestAnimationFrame(paint);
+  let i = 0;
+  sampleTimer = setInterval(() => {
+    if (i >= script.length) {
+      stopCamera();
+      $("startNote").textContent = "That was a recorded sample. Turn on your camera to try it with your own hand.";
+      return;
+    }
+    const s = shapes[script[i]];
+    const landmarks = s ? [fit(s, 480 + 30 * Math.sin(i / 20), 210 + 10 * Math.sin(i / 13))] : [];
+    update({ landmarks, gestures: [] }, performance.now());
+    i++;
+  }, 33);
+}
+
+/** A hand shape scaled to fit a 420 x 300 box centred on (cx, cy), above the caption, as tracker landmarks (mirrored x). */
+function fit(s, cx, cy) {
+  const xs = s.filter((_, k) => k % 2 === 0), ys = s.filter((_, k) => k % 2 === 1);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const r = Math.min(420 / (x1 - x0), 300 / (y1 - y0));
+  return xs.map((x, k) => ({ x: 1 - (cx + (x - (x0 + x1) / 2) * r) / 960, y: (cy + (ys[k] - (y0 + y1) / 2) * r) / 540 }));
+}
+
 function stopCamera() {
   stopRecording();
+  clearInterval(sampleTimer);
+  $("stopCameraBtn").textContent = "Turn camera off";
   running = false;
   camera++;
   cancelAnimationFrame(loop);
@@ -189,10 +230,15 @@ function frame(now) {
 /** Runs on every screen refresh: the live picture with the latest hands on top. */
 function draw(now) {
   const w = canvas.width, h = canvas.height;
-  ctx.save();
-  ctx.scale(-1, 1); // mirror, so moving right moves right on screen
-  ctx.drawImage(video, -w, 0, w, h);
-  ctx.restore();
+  if (video.srcObject) {
+    ctx.save();
+    ctx.scale(-1, 1); // mirror, so moving right moves right on screen
+    ctx.drawImage(video, -w, 0, w, h);
+    ctx.restore();
+  } else { // the recorded sample has no picture, only the hand
+    ctx.fillStyle = "#11100f";
+    ctx.fillRect(0, 0, w, h);
+  }
   const leading = composer.leading();
   for (const hand of hands) {
     skeleton(hand.pts);
