@@ -1,5 +1,7 @@
 # Gesture to text
 
+[![ci](https://github.com/Yafet01/hand-gesture-recognition/actions/workflows/ci.yml/badge.svg)](https://github.com/Yafet01/hand-gesture-recognition/actions/workflows/ci.yml)
+
 Show hand signs to a webcam and they are typed out as a message, live. Built for my BSc Computer Science final project, *Enhancing Communication through Hand Gesture Recognition* (International Business, Science and Technology University, 2024). The goal was to help people who communicate with gestures, for example with staff at a clinic, by turning signs into text.
 
 **Try it in your browser:** [gesture-to-text.onrender.com](https://gesture-to-text.onrender.com). It runs on your device; the video is never uploaded.
